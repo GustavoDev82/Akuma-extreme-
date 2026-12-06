@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Método da Akuma</string>
+    <string name="session_channel_name">Sessão de Jogo</string>
+    <string name="session_channel_desc">Notificação contínua enquanto uma sessão de jogo do Método da Akuma está ativa</string>
+    <string name="session_notif_title">Sessão de jogo ativa</string>
+    <string name="session_notif_text">Monitorando %1$s em segundo plano</string>
+    <string name="session_notif_stop">Parar</string>
+    <string name="webview_title">Método da Akuma</string>
+</resources>

@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AkumaExtremeCatalog",
+  "type": "object",
+  "required": ["schemaVersion", "catalogVersion", "engineRules", "categories", "profiles", "tweaks"],
+  "properties": {
+    "schemaVersion": { "type": "integer", "minimum": 1 },
+    "catalogVersion": { "type": "string" },
+    "engineRules": { "type": "object" },
+    "categories": {
+      "type": "array",
+      "minItems": 7,
+      "items": {
+        "type": "object",
+        "required": ["id", "icon", "title", "note"]
+      }
+    },
+    "flows": { "type": "array" },
+    "profiles": {
+      "type": "array",
+      "minItems": 4,
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "items"]
+      }
+    },
+    "tweaks": {
+      "type": "array",
+      "minItems": 37,
+      "items": {
+        "type": "object",
+        "required": [
+          "id", "category", "type", "title", "summary",
+          "scope", "privilege", "risk", "minSdk", "oem",
+          "confidence", "validated"
+        ],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z]+\\.[a-z0-9_]+(\\.[a-z0-9_]+)*$" },
+          "category": { "enum": ["GPU", "CPU", "TOQUE", "MOTOR", "FPS_AUMENTAR", "FPS_ESTABILIZAR", "SHADERS"] },
+          "type": { "enum": ["setting", "diagnostic", "action", "readonly", "ref", "measure"] },
+          "scope": { "enum": ["game", "system"] },
+          "privilege": { "enum": ["shizuku", "none"] },
+          "risk": { "enum": ["low", "med", "high"] },
+          "minSdk": { "type": "integer", "minimum": 21 },
+          "oem": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+          "confidence": { "enum": ["alta", "media", "média", "baixa"] },
+          "validated": { "type": "boolean", "const": false }
+        }
+      }
+    }
+  }
+}

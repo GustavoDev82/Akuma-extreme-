@@ -1,0 +1,9 @@
+/* css/screens/home.css — Medidor de memória, atalhos 2x2 e cartão Shizuku. */
+.gauge-wrap{display:flex;flex-direction:column;align-items:center;gap:10px}
+.gauge-svg{width:220px;height:126px;overflow:visible}
+.grid-2x2{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3)}
+.shortcut{padding:14px;display:flex;flex-direction:column;align-items:flex-start;gap:10px;text-align:left;min-height:112px;width:100%;color:var(--text-hi)}
+.shortcut:active{border-color:var(--accent-line)}
+.shortcut__text{min-width:0;width:100%}
+.shortcut__sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.home-shizuku{margin-top:16px}

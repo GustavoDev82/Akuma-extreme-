@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer Akuma horns & mask silhouette inside 66dp safe zone (21..87) -->
+    <path
+        android:fillColor="#2F5FF0"
+        android:pathData="M24,27 L39,40 L54,32 L69,40 L84,27 L78,52 L69,75 L54,84 L39,75 L30,52 Z" />
+    <!-- Inner dark visor cutout -->
+    <path
+        android:fillColor="#07090F"
+        android:pathData="M34,47 L54,38 L74,47 L67,69 L54,77 L41,69 Z" />
+    <!-- Glowing electric blue eyes -->
+    <path
+        android:fillColor="#7FA6FF"
+        android:pathData="M38,51 L49,54 L44,59 Z" />
+    <path
+        android:fillColor="#7FA6FF"
+        android:pathData="M70,51 L59,54 L64,59 Z" />
+    <!-- Central Akuma core bolt -->
+    <path
+        android:fillColor="#F2F6FF"
+        android:pathData="M54,43 L58,56 L53,56 L56,71 L49,57 L54,57 Z" />
+</vector>

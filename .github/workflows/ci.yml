@@ -1,0 +1,100 @@
+name: Akuma Extreme CI
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main, master ]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  validate-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK & NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-36 build-tools;36.0.0 ndk;27.2.12479018 cmake;3.22.1'
+
+      - name: Validate catalog schema, SHA-256 & UI JS budget
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os
+          with open("app/src/main/assets/catalog/catalog.json", "rb") as f:
+              raw = f.read()
+          expected = open("app/src/main/assets/catalog/catalog.sha256").read().strip()
+          actual = hashlib.sha256(raw).hexdigest()
+          assert actual == expected, f"Catalog SHA mismatch: {actual} != {expected}"
+          cat = json.loads(raw.decode("utf-8"))
+          assert len(cat["tweaks"]) >= 35
+          js_bytes = sum(os.path.getsize(os.path.join(r, fn)) for r, _, fs in os.walk("app/src/main/assets/ui/js") for fn in fs)
+          assert js_bytes < 150 * 1024, f"JS exceeded 150 KB: {js_bytes}"
+          print(f"Catalog OK ({len(cat['tweaks'])} tweaks), JS size: {js_bytes/1024:.1f} KB")
+          PY
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/libs.versions.toml') }}
+
+      - name: Run Unit & Robolectric Tests
+        run: gradle :app:testDebugUnitTest :performance:testDebugUnitTest
+
+      - name: Build Debug APK
+        run: gradle :app:assembleDebug
+
+      - name: Audit Debug APK
+        run: |
+          APK=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          test -n "$APK"
+          unzip -l "$APK" | grep -E "AndroidManifest.xml|classes.*\.dex|resources.arsc|assets/ui/index.html|assets/catalog/catalog.json"
+          sha256sum "$APK" > "${APK}.sha256"
+          echo "### Akuma Extreme CI" >> "$GITHUB_STEP_SUMMARY"
+          echo "- APK: $(basename "$APK")" >> "$GITHUB_STEP_SUMMARY"
+          echo "- SHA-256: $(cat "${APK}.sha256")" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build Release APK (when keystore secret configured)
+        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > my-upload-key.jks
+          gradle :app:assembleRelease
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: akuma-artifacts
+          path: |
+            app/build/outputs/apk/**/*.apk
+            app/build/outputs/apk/**/*.sha256
+            app/build/reports/tests/**
+
+  pages-preview:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: app/src/main/assets/ui
+      - uses: actions/deploy-pages@v4

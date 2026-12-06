@@ -1,0 +1,34 @@
+/* css/tokens.css — Identidade visual do Método da Akuma. Altere cores, espaçamentos e raios apenas aqui. */
+:root{
+  --bg:#000;
+  --surface-1:#07090F;
+  --surface-2:#0E121C;
+  --outline:#1B2438;
+  --outline-accent:#22346B;
+  --text-hi:#F2F6FF;
+  --text-md:#9AA6BF;
+  --text-lo:#7C88A3;
+  --accent:#2F5FF0;
+  --accent-line:#3B6CFF;
+  --accent-hi:#7FA6FF;
+  --accent-soft:rgba(47,95,240,.16);
+  --ok:#2FD27A;
+  --warn:#F5A524;
+  --danger:#FF5C6A;
+  --space-1:4px;
+  --space-2:8px;
+  --space-3:12px;
+  --space-4:16px;
+  --space-5:20px;
+  --space-6:24px;
+  --radius-sm:12px;
+  --radius-md:20px;
+  --radius-pill:32px;
+  --font:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --ease:cubic-bezier(.2,.8,.2,1);
+  --dur-fast:120ms;
+  --dur:220ms;
+}
+@media (prefers-reduced-motion:reduce){
+  :root{--dur-fast:0ms;--dur:0ms}
+}

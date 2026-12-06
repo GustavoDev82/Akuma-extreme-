@@ -1,0 +1,5 @@
+/* css/screens/splash.css — Tela de abertura e verificação inicial. */
+.splash{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:32px;background:var(--bg);text-align:center}
+.splash__logo{width:104px;height:104px;border-radius:28px;border:1px solid var(--outline-accent);box-shadow:0 0 42px rgba(47,95,240,.28)}
+.splash__title{font-size:22px;font-weight:800;font-style:italic;letter-spacing:.04em}
+.splash__bar{width:220px}

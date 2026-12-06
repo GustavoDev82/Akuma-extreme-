@@ -1,0 +1,6 @@
+/* css/screens/lab.css — Cartões recolhíveis, modo experimental, compatibilidade e trilha de auditoria. */
+details.lab-card{background:var(--surface-1);border:1px solid var(--outline);border-radius:var(--radius-md);padding:var(--space-4)}
+details.lab-card summary{list-style:none;display:flex;align-items:center;justify-content:space-between;min-height:48px;font-weight:600;cursor:pointer}
+details.lab-card summary::-webkit-details-marker{display:none}
+.lab-body{padding-top:12px;border-top:1px solid var(--outline);margin-top:8px;display:flex;flex-direction:column;gap:10px}
+.audit-row{padding:10px;border-radius:12px;background:var(--surface-2);border:1px solid var(--outline);font-size:12px}

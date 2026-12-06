@@ -1,0 +1,2767 @@
+{
+  "schemaVersion": 1,
+  "catalogVersion": "1.0.0",
+  "engineRules": {
+    "allowedBinaries": [
+      "settings",
+      "cmd",
+      "am",
+      "wm",
+      "setprop",
+      "getprop",
+      "device_config",
+      "dumpsys",
+      "monkey",
+      "pidof",
+      "df"
+    ],
+    "denylist": [
+      {
+        "match": "argv0",
+        "value": "su"
+      },
+      {
+        "match": "argv0",
+        "value": "rm"
+      },
+      {
+        "match": "argv0",
+        "value": "sh"
+      },
+      {
+        "match": "argv_prefix",
+        "value": [
+          "pm",
+          "clear"
+        ]
+      },
+      {
+        "match": "argv_prefix",
+        "value": [
+          "pm",
+          "trim-caches"
+        ]
+      },
+      {
+        "match": "argv_prefix",
+        "value": [
+          "pm",
+          "uninstall"
+        ]
+      },
+      {
+        "match": "argv0",
+        "value": "reboot"
+      },
+      {
+        "match": "arg1_startswith",
+        "argv0": "setprop",
+        "value": "ro."
+      },
+      {
+        "match": "arg1_startswith",
+        "argv0": "setprop",
+        "value": "persist."
+      },
+      {
+        "match": "argv_prefix",
+        "value": [
+          "settings",
+          "put",
+          "secure",
+          "enabled_accessibility_services"
+        ]
+      },
+      {
+        "match": "argv_prefix",
+        "value": [
+          "settings",
+          "put",
+          "secure",
+          "enabled_notification_listeners"
+        ]
+      }
+    ],
+    "defaultTimeoutMs": 5000,
+    "maxOutputBytes": 65536,
+    "maxTimeoutMs": 600000,
+    "paramValidators": {
+      "pkg": "^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+$"
+    },
+    "paramSources": {
+      "game": "pacote escolhido pelo usuário e confirmado no PackageManager",
+      "display.supportedRefreshRates": "Display.getSupportedModes",
+      "game.supportedFps": "GameManager/fallback do catálogo",
+      "surfaceflinger.layerFor(pkg)": "saída de dumpsys SurfaceFlinger --list"
+    },
+    "probeDefault": "sem probe explícito, a leitura (read) valida a existência; falha do read-back = NÃO SUPORTADO ou REVERTIDO PELO SISTEMA",
+    "mergeRule": "ajustes com o mesmo merge.group viram uma única chamada; flags ausentes são omitidas; se só gpu.game.mode estiver presente, usar cmd game mode",
+    "conflicts": [
+      {
+        "a": "fps.refresh.peak_aosp",
+        "b": "stable.refresh.lock",
+        "winner": "stable.refresh.lock"
+      },
+      {
+        "a": "fps.refresh.xiaomi_user_rate",
+        "b": "stable.refresh.lock",
+        "winner": "stable.refresh.lock"
+      }
+    ],
+    "experimentalHiddenByDefault": true,
+    "validatedDefault": false
+  },
+  "categories": [
+    {
+      "id": "GPU",
+      "title": "GPU",
+      "icon": "gpu",
+      "note": {
+        "pt-BR": "Alivia a carga gráfica do sistema e do jogo.",
+        "en": "Eases graphics load on the system and the game."
+      }
+    },
+    {
+      "id": "CPU",
+      "title": "CPU",
+      "icon": "cpu",
+      "note": {
+        "pt-BR": "Mantém o jogo sem restrições de energia e processos.",
+        "en": "Keeps the game free of power and process limits."
+      }
+    },
+    {
+      "id": "TOQUE",
+      "title": "Toque",
+      "icon": "touch",
+      "note": {
+        "pt-BR": "Sem root, a taxa de amostragem do toque não muda. Aqui reduzimos o atraso percebido e oferecemos diagnóstico.",
+        "en": "Without root, touch sampling rate can't change. Here we reduce perceived delay and offer diagnostics."
+      }
+    },
+    {
+      "id": "MOTOR",
+      "title": "Motor",
+      "icon": "engine",
+      "note": {
+        "pt-BR": "O jogo escolhe o próprio motor gráfico. Estes ajustes afetam a interface do Android e os drivers do sistema.",
+        "en": "The game picks its own graphics engine. These settings affect the Android UI and system drivers."
+      }
+    },
+    {
+      "id": "FPS_AUMENTAR",
+      "title": "FPS+",
+      "icon": "fps_up",
+      "note": {
+        "pt-BR": "Libera a taxa de atualização e o modo de tela do aparelho.",
+        "en": "Unlocks the device's refresh rate and display mode."
+      }
+    },
+    {
+      "id": "FPS_ESTABILIZAR",
+      "title": "FPS estável",
+      "icon": "fps_stable",
+      "note": {
+        "pt-BR": "Reduz oscilações de quadros e interrupções durante o jogo.",
+        "en": "Reduces frame fluctuation and interruptions while playing."
+      }
+    },
+    {
+      "id": "SHADERS",
+      "title": "Shaders",
+      "icon": "shaders",
+      "note": {
+        "pt-BR": "O jogo e o driver geram os shaders. O app prepara o ambiente, guia o aquecimento e mede o resultado.",
+        "en": "The game and driver build the shaders. The app prepares the environment, guides warm-up and measures the result."
+      }
+    }
+  ],
+  "flows": [
+    {
+      "id": "shaders.warmup",
+      "category": "SHADERS",
+      "steps": [
+        "shaders.precheck.storage",
+        "shaders.precheck.conditions",
+        "shaders.warmup.prepare_code",
+        "shaders.warmup.launch",
+        "shaders.warmup.measure"
+      ]
+    }
+  ],
+  "profiles": [
+    {
+      "id": "economia",
+      "title": {
+        "pt-BR": "Economia",
+        "en": "Saver"
+      },
+      "items": [
+        {
+          "tweak": "gpu.game.mode",
+          "params": {
+            "mode": "battery"
+          }
+        },
+        {
+          "tweak": "stable.refresh.lock",
+          "params": {
+            "hz": "60"
+          }
+        },
+        {
+          "tweak": "touch.anim.window",
+          "params": {
+            "s": "1"
+          }
+        },
+        {
+          "tweak": "touch.anim.transition",
+          "params": {
+            "s": "1"
+          }
+        },
+        {
+          "tweak": "touch.anim.animator",
+          "params": {
+            "s": "1"
+          }
+        }
+      ]
+    },
+    {
+      "id": "equilibrado",
+      "title": {
+        "pt-BR": "Equilibrado",
+        "en": "Balanced"
+      },
+      "items": [
+        {
+          "tweak": "gpu.game.mode",
+          "params": {
+            "mode": "standard"
+          }
+        },
+        {
+          "tweak": "stable.refresh.lock",
+          "params": {
+            "hz": "90"
+          }
+        },
+        {
+          "tweak": "touch.anim.window",
+          "params": {
+            "s": "0.5"
+          }
+        },
+        {
+          "tweak": "touch.anim.transition",
+          "params": {
+            "s": "0.5"
+          }
+        },
+        {
+          "tweak": "touch.anim.animator",
+          "params": {
+            "s": "0.5"
+          }
+        },
+        {
+          "tweak": "cpu.process.phantom_limit",
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "desempenho",
+      "title": {
+        "pt-BR": "Desempenho",
+        "en": "Performance"
+      },
+      "items": [
+        {
+          "tweak": "gpu.game.mode",
+          "params": {
+            "mode": "performance"
+          }
+        },
+        {
+          "tweak": "stable.refresh.lock",
+          "params": {
+            "hz": "max_supported"
+          }
+        },
+        {
+          "tweak": "stable.game.fps_cap",
+          "params": {
+            "fps": "game_target"
+          }
+        },
+        {
+          "tweak": "cpu.power.saver_off",
+          "params": {}
+        },
+        {
+          "tweak": "cpu.process.phantom_limit",
+          "params": {}
+        },
+        {
+          "tweak": "cpu.app.standby_active",
+          "params": {}
+        },
+        {
+          "tweak": "stable.dnd.priority",
+          "params": {}
+        },
+        {
+          "tweak": "touch.anim.window",
+          "params": {
+            "s": "0.5"
+          }
+        },
+        {
+          "tweak": "touch.anim.transition",
+          "params": {
+            "s": "0.5"
+          }
+        },
+        {
+          "tweak": "touch.anim.animator",
+          "params": {
+            "s": "0.5"
+          }
+        },
+        {
+          "tweak": "stable.net.low_latency",
+          "params": {}
+        }
+      ]
+    },
+    {
+      "id": "personalizado",
+      "title": {
+        "pt-BR": "Personalizado",
+        "en": "Custom"
+      },
+      "items": [],
+      "userDefined": true
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "gpu.game.mode",
+      "category": "GPU",
+      "type": "setting",
+      "title": {
+        "pt-BR": "Modo de jogo do Android",
+        "en": "Android Game Mode"
+      },
+      "summary": {
+        "pt-BR": "Pede ao sistema o modo Desempenho, Padrão ou Bateria para o jogo.",
+        "en": "Asks the system for Performance, Standard or Battery mode for the game."
+      },
+      "scope": "game",
+      "privilege": "shizuku",
+      "risk": "low",
+      "minSdk": 31,
+      "oem": [
+        "any"
+      ],
+      "confidence": "média",
+      "validated": false,
+      "experimental": false,
+      "params": {
+        "mode": {
+          "type": "enum",
+          "values": [
+            "performance",
+            "standard",
+            "battery"
+          ],
+          "default": "performance"
+        },
+        "pkg": "game"
+      },
+      "apply": [
+        [
+          "cmd",
+          "game",
+          "mode",
+          "{mode}",
+          "{pkg}"
+        ]
+      ],
+      "read": {
+        "argv": [
+          "dumpsys",
+          "game"
+        ],
+        "parser": "game_mode_for_pkg",
+        "fixtureCapture": true,
+        "expect": {
+          "op": "equals",
+          "value": "{mode}"
+        }
+      },
+      "revert": {
+        "mode": "commands",
+        "commands": [
+          [
+            "cmd",
+            "game",
+            "reset",
+            "{pkg}"
+          ]
+        ]
+      },
+      "merge": {
+        "group": "cmd_game_set",
+        "base": [
+          "cmd",
+          "game",
+          "set"
+        ],
+        "flag": "--mode",
+        "param": "mode",
+        "tail": [
+          "{pkg}"
+        ]
+      },
+      "notes": {
+        "pt-BR": "O fabricante pode ignorar o modo. Confirmar pelo read-back.",
+        "en": "The OEM may ignore the mode. Confirm via read-back."
+      }
+    },
+    {
+      "id": "gpu.game.downscale",
+      "category": "GPU",
+      "type": "setting",
+      "title": {
+        "pt-BR": "Reduzir resolução do jogo",
+        "en": "Downscale game resolution"
+      },
+      "summary": {
+        "pt-BR": "Renderiza o jogo em resolução menor pelo Game Mode, aliviando a GPU.",
+        "en": "Renders the game at a lower resolution via Game Mode to ease the GPU."
+      },
+      "scope": "game",
+      "privilege": "shizuku",
+      "risk": "low",
+      "minSdk": 33,
+      "oem": [
+        "any"
+      ],
+      "confidence": "média",
+      "validated": false,
+      "experimental": false,
+      "params": {
+        "scale": {
+          "type": "enum",
+          "values": [
+            "0.9",
+            "0.85",
+            "0.8",
+            "0.75",
+            "0.7",
+            "0.65",
+            "0.6",
+            "0.55",
+            "0.5"
+          ],
+          "default": "0.8"
+        },
+        "pkg": "game"
+      },
+      "apply": [
+        [
+          "cmd",
+          "game",
+          "set",
+          "--mode",
+          "performance",
+          "--downscale",
+          "{scale}",
+          "{pkg}"
+        ]
+      ],
+      "read": {
+        "argv": [
+          "cmd",
+          "game",
+          "list-configs",
+          "{pkg}"
+        ],
+        "parser": "game_config_for_pkg",
+        "fixtureCapture": true,
+        "expect": {
+          "op": "equals",
+          "value": "{scale}"
+        }
+      },
+      "revert": {
+        "mode": "commands",
+        "commands": [
+          [
+            "cmd",
+            "game",
+            "reset",
+            "{pkg}"
+          ]
+        ]
+      },
+      "merge": {
+        "group": "cmd_game_set",
+        "base": [
+          "cmd",
+          "game",
+          "set"
+        ],
+        "flag": "--downscale",
+        "param": "scale",
+        "tail": [
+          "{pkg}"
+        ],
+        "requiresMode": "performance"
+      }
+    },
+    {
+      "id": "gpu.driver.updatable_optin",
+      "category": "GPU",
+      "type": "setting",
+      "title": {
+        "pt-BR": "Driver de GPU atualizável",
+        "en": "Updatable GPU driver"
+      },
+      "summary": {
+        "pt-BR": "Opta o jogo pelo driver de GPU de produção, quando o aparelho tem driver atualizável.",
+        "en": "Opts the game into the production GPU driver, on devices with an updatable driver."
+      },
+      "scope": "game",
+      "privilege": "shizuku",
+      "risk": "low",
+      "minSdk": 30,
+      "oem": [
+        "any"
+      ],
+      "confidence": "baixa",
+      "validated": false,
+      "experimental": true,
+      "params": {
+        "pkg": "game"
+      },
+      "state": [
+        {
+          "kind": "settings",
+          "ns": "global",
+          "key": "updatable_driver_production_opt_in_apps"
+        }
+      ],
+      "apply": [
+        [
+          "settings",
+          "put",
+          "global",
+          "updatable_driver_production_opt_in_apps",
+          "{pkg}"
+        ]
+      ],
+      "valueMode": "append_csv",
+      "read": {
+        "argv": [
+          "settings",
+          "get",
+          "global",
+          "updatable_driver_production_opt_in_apps"
+        ],
+        "expect": {
+          "op": "contains",
+          "value": "{pkg}"
+        }
+      },
+      "revert": {
+        "mode": "restore_state"
+      },
+      "notes": {
+        "pt-BR": "Só tem efeito em aparelhos com driver atualizável.",
+        "en": "Only has effect on devices with an updatable driver."
+      }
+    },
+    {
+      "id": "gpu.display.resolution",
+      "category": "GPU",
+      "type": "setting",
+      "title": {
+        "pt-BR": "Reduzir resolução da tela",
+        "en": "Lower screen resolution"
+      },
+      "summary": {
+        "pt-BR": "Diminui a resolução do display durante a sessão para reduzir a carga da GPU.",
+        "en": "Lowers the display resolution during the session to reduce GPU load."
+      },
+      "scope": "system",
+      "privilege": "shizuku",
+      "risk": "med",
+      "minSdk": 21,
+      "oem": [
+        "any"
+      ],
+      "confidence": "alta",
+      "validated": false,
+      "experimental": false,
+      "sessionOnly": true,
+      "confirm": {
+        "seconds": 15,
+        "autoRevert": true
+      },
+      "params": {
+        "resolutionScale": {
+          "type": "enum",
+          "values": [
+            "0.9",
+            "0.8",
+            "0.7"
+          ],
+          "default": "0.8"
+        }
+      },
+      "computed": {
+        "w": "even(display.physicalWidth*{resolutionScale})",
+        "h": "even(display.physicalHeight*{resolutionScale})"
+      },
+      "state": [
+        {
+          "kind": "wm_size"
+        }
+      ],
+      "apply": [
+        [
+          "wm",
+          "size",
+          "{w}x{h}"
+        ]
+      ],
+      "read": {
+        "argv": [
+          "wm",
+          "size"
+        ],
+        "parser": "wm_size_override",
+        "fixtureCapture": true,
+        "expect": {
+          "op": "equals",
+          "value": "{w}x{h}"
+        }
+      },
+      "revert": {
+        "mode": "commands",
+        "commands": [
+          [
+            "wm",
+            "size",
+            "reset"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "gpu.ui.disable_blur",
+      "category": "GPU",
+      "type": "setting",
+      "title": {
+        "pt-BR": "Desativar desfoque de janelas",
+        "en": "Disable window blur"
+      },
+      "summary": {
+        "pt-BR": "Desliga o efeito de desfoque do sistema, que usa a GPU.",
+        "en": "Turns off the system blur effect, which uses the GPU."
+      },
+      "scope": "system",
+      "privilege": "shizuku",
+      "risk": "low",
+      "minSdk": 31,
+      "oem": [
+        "any"
+      ],
+      "confidence": "média",
+      "validated": false,
+      "experimental": false,
+      "state": [
+        {
+          "kind": "settings",
+          "ns": "global",
+          "key": "disable_window_blurs"
+        }
+      ],
+      "apply": [
+        [
+          "settings",
+          "put",
+          "global",
+          "disable_window_blurs",
+          "1"
+        ]
+      ],
+      "read": {
+        "argv": [
+          "settings",
+          "get",
+          "global",
+          "disable_window_blurs"
+        ],
+        "expect": {
+          "op": "equals",
+          "value": "1"
+        }
+      },
+      "revert": {
+        "mode": "restore_state"
+      }
+    },
+    {
+      "id": "cpu.power.fixed_performance",
+      "category": "CPU",
+      "type": "setting",
+      "title": {
+        "pt-BR": "Desempenho fixo de energia",
+        "en": "Fixed performance mode"
+      },
+      "summary": {
+        "pt-BR": "Pede ao HAL de energia o modo de desempenho fixo, se o aparelho suportar.",
+        "en": "Asks the power HAL for fixed performance mode, if the device supports it."
+      },
+      "scope": "system",
+      "privilege": "shizuku",
+      "risk": "med",
+      "minSdk": 33,
+      "oem": [
+        "any"
+      ],
+      "confidence": "baixa",
+      "validated": false,
+      "experimental": true,
+      "probe": [
+        {
+          "argv": [
+            "cmd",
+            "power",
+            "get-fixed-performance-mode-supported"
+          ],
+          "expect": {
+            "op": "contains",
+            "value": "true"
+          }
+        }
+      ],
+      "apply": [
+        [
+          "cmd",
+          "power",
+          "set-fixed-performance-mode-enabled",
+          "true"
+        ]
+      ],
+      "read": {
+        "argv": [
+          "dumpsys",
+          "power"
+        ],
+        "parser": "fixed_performance_mode",
+        "fixtureCapture": true,
+        "expect": {
+          "op": "equals",
+          "value": "true"
+        }
+      },
+      "revert": {
+        "mode": "commands",
+        "commands": [
+          [
+            "cmd",
+            "power",
+            "set-fixed-performance-mode-enabled",
+            "false"
+          ]
+        ]
+      },
+      "notes": {
+        "pt-BR": "Esconder se o probe falhar. Pode aquecer mais.",
+        "en": "Hide if the probe fails. May run hotter."
+      }
+    },
+    {
+      "id": "cpu.art.compile",
+      "category": "CPU",
+      "type": "setting",
+      "title": {
+        "pt-BR": "Compilar o jogo (ART)",
+        "en": "Compile game (ART)"
+      },
+      "summary": {
+        "pt-BR": "Recompila o código do jogo para reduzir travadas de carregamento.",
+        "en": "Recompiles the game code to reduce loading stutter."
+      },
+      "scope": "game",
+      "privilege": "shizuku",
+      "risk": "low",
+      "minSdk": 24,
+      "oem": [
+        "any"
+      ],
+      "confidence": "alta",
+      "validated": false,
+      "experimental": false,
+      "timeoutMs": 600000,
+      "requires": {
+        "charging": true,
+        "thermalMax": "LIGHT"
+      },
+      "params": {
+        "filter": {
+          "type": "enum",
+          "values": [
+            "speed-profile",
+            "speed"
+          ],
+          "default": "speed-profile"
+        },
+        "pkg": "game"
+      },
+      "apply": [
+        [
+          "cmd",
+          "package",
+          "compile",
+          "-m",
+          "{filter}",
+          "-f",
+          "{pkg}"
+        ]
+      ],
+      "read": {
+        "argv": [
+          "dumpsys",
+          "package",
+          "{pkg}"
+        ],
+        "parser": "dexopt_status",
+        "fixtureCapture": true,
+        "expect": {
+          "op": "equals",
+          "value": "{filter}"
+        }
+      },
+      "revert": {
+        "mode": "commands",
+        "commands": [
+          [
+            "cmd",
+            "package",
+            "compile",
+            "--reset",
+            "{pkg}"
+          ]
+        ]
+      },
+      "notes": {
+        "pt-BR": "Demora e aquece. Rodar carregando.",
+        "en": "Slow and warms the device. Run while charging."
+      }
+    },
+    {
+      "id": "cpu.process.phantom_limit",
+      "category": "CPU",
+      "type": "setting",
+      "title": {
+        "pt-BR": "Proteger processos do jogo",
+        "en": "Protect game processes"
+      },
+      "summary": {
+        "pt-BR": "Impede o Android 12+ de matar processos auxiliares do jogo.",
+        "en": "Stops Android 12+ from killing the game's helper processes."
+      },
+      "scope": "system",
+      "privilege": "shizuku",
+      "risk": "low",
+      "minSdk": 31,
+      "oem": [
+        "any"
+      ],
+      "confidence": "alta",
+      "validated": false,
+      "experimental": false,
+      "state": [
+        {
+          "kind": "device_config",
+          "ns": "activity_manager",
+          "key": "max_phantom_processes"
+        },
+        {
+          "kind": "settings",
+          "ns": "global",
+          "key": "settings_enable_monitor_phantom_procs"
+        }
+      ],
+      "apply": [
+        [
+          "device_config",
+          "put",
+          "activity_manager",
+          "max_phantom_processes",
+          "2147483647"
+        ],
+        [
+          "settings",
+          "put",
+          "global",
+          "settings_enable_monitor_phantom_procs",
+          "false"
+        ]
+      ],
+      "read": {
+        "argv": [
+          "device_config",
+          "get",
+          "activity_manager",
+          "max_phantom_processes"
+        ],
+        "expect": {
+          "op": "numeric_equals",
+          "value": "2147483647"
+        }
+      },
+      "revert": {
+        "mode": "restore_state"
+      },
+      "notes": {
+        "pt-BR": "O Google pode restaurar por flag remota. O read-back avisa.",
+        "en": "Google may restore it via remote flag. Read-back warns."
+      }
+    },
+    {
+      "id": "cpu.app.standby_active",
+      "category": "CPU",
+      "type": "setting",
+      "title": {
+        "pt-BR": "Manter o jogo ativo",
+        "en": "Keep game active"
+      },
+      "summary": {
+        "pt-BR": "Mantém o jogo no bucket Ativo, sem restrições de segundo plano.",
+        "en": "Keeps the game in the Active bucket, without background limits."
+      },
+      "scope": "game",
+      "privilege": "shizuku",
+      "risk": "low",
+      "minSdk": 28,
+      "oem": [
+        "any"
+      ],
+      "confidence": "alta",
+      "validated": false,
+      "experimental": false,
+      "params": {
+        "pkg": "game"
+      },
+      "state": [
+        {
+          "kind": "standby_bucket",
+          "pkg": "{pkg}",
+          "valueMap": {
+            "10": "active",
+            "20": "working_set",
+            "30": "frequent",
+            "40": "rare",
+            "45": "restricted"
+          }
+        }
+      ],
+      "apply": [
+        [
+          "am",
+          "set-standby-bucket",
+          "{pkg}",
+          "active"
+        ]
+      ],
+      "read": {
+        "argv": [
+          "am",
+          "get-standby-bucket",
+          "{pkg}"
+        ],
+        "expect": {
+          "op": "equals",
+          "value": "10"
+        }
+      },
+      "revert": {
+        "mode": "restore_state"
+      },
+      "notes": {
+        "pt-BR": "O sistema pode rebaixar o bucket com o tempo.",
+        "en": "The system may demote the bucket over time."
+      }
+    },
+    {
+      "id": "cpu.power.saver_off",
+      "category": "CPU",
+      "type": "setting",
+      "title": {
+        "pt-BR": "Desligar economia de energia",
+        "en": "Turn off battery saver"
+      },
+      "summary": {
+        "pt-BR": "Desativa o economizador de bateria, que limita CPU e GPU.",
+        "en": "Disables battery saver, which limits CPU and GPU."
+      },
+      "scope": "system",
+      "privilege": "shizuku",
+      "risk": "low",
+      "minSdk": 31,
+      "oem": [
+        "any"
+      ],
+      "confidence": "alta",
+      "validated": false,
+      "experimental": false,
+      "state": [
+        {
+          "kind": "settings",
+          "ns": "global",
+          "key": "low_power"
+        }
+      ],
+      "apply": [
+        [
+          "settings",
+          "put",
+          "global",
+          "low_power",
+          "0"
+        ],
+        {
+          "argv": [
+            "cmd",
+            "power",
+            "set-adaptive-power-saver-enabled",
+            "false"
+          ],
+          "optional": true
+        }
+      ],
+      "read": {
+        "argv": [
+          "settings",
+          "get",
+          "global",
+          "low_power"
+        ],
+        "expect": {
+          "op": "equals",
+          "value": "0"
+        }
+      },
+      "revert": {
+        "mode": "restore_state",
+        "extra": [
+          {
+            "argv": [
+              "cmd",
+              "power",
+              "set-adaptive-power-saver-enabled",
+              "true"
+            ],
+            "onlyIfApplied": true
+          }
+        ]
+      },
+      "notes": {
+        "pt-BR": "Se só um comando funcionar, o resultado é PARCIAL. O estado anterior do economizador adaptativo não é lido.",
+        "en": "If only one command works, the result is PARTIAL. The previous adaptive saver state is not read."
+      }
+    },
+    {
+      "id": "touch.long_press_timeout",
+      "category": "TOQUE",
+      "type": "setting",
+      "title": {
+        "pt-BR": "Tempo de toque longo",
+        "en": "Long-press delay"
+      },
+      "summary": {
+        "pt-BR": "Reduz o tempo para reconhecer um toque longo.",
+        "en": "Shortens the time to recognise a long press."
+      },
+      "scope": "system",
+      "privilege": "shizuku",
+      "risk": "low",
+      "minSdk": 21,
+      "oem": [
+        "any"
+      ],
+      "confidence": "alta",
+      "validated": false,
+      "experimental": false,
+      "params": {
+        "ms": {
+          "type": "enum",
+          "values": [
+            "250",
+            "300",
+            "400"
+          ],
+          "default": "300"
+        }
+      },
+      "state": [
+        {
+          "kind": "settings",
+          "ns": "secure",
+          "key": "long_press_timeout"
+        }
+      ],
+      "apply": [
+        [
+          "settings",
+          "put",
+          "secure",
+          "long_press_timeout",
+          "{ms}"
+        ]
+      ],
+      "read": {
+        "argv": [
+          "settings",
+          "get",
+          "secure",
+          "long_press_timeout"
+        ],
+        "expect": {
+          "op": "equals",
+          "value": "{ms}"
+        }
+      },
+      "revert": {
+        "mode": "restore_state"
+      }
+    },
+    {
+      "id": "touch.multi_press_timeout",
+      "category": "TOQUE",
+      "type": "setting",
+      "title": {
+        "pt-BR": "Tempo de toque múltiplo",
+        "en": "Multi-press delay"
+      },
+      "summary": {
+        "pt-BR": "Ajusta o intervalo para reconhecer toques seguidos.",
+        "en": "Adjusts the interval to recognise repeated taps."
+      },
+      "scope": "system",
+      "privilege": "shizuku",
+      "risk": "low",
+      "minSdk": 21,
+      "oem": [
+        "any"
+      ],
+      "confidence": "média",
+      "validated": false,
+      "experimental": false,
+      "params": {
+        "ms": {
+          "type": "enum",
+          "values": [
+            "200",
+            "250",
+            "300"
+          ],
+          "default": "250"
+        }
+      },
+      "state": [
+        {
+          "kind": "settings",
+          "ns": "secure",
+          "key": "multi_press_timeout"
+        }
+      ],
+      "apply": [
+        [
+          "settings",
+          "put",
+          "secure",
+          "multi_press_timeout",
+          "{ms}"
+        ]
+      ],
+      "read": {
+        "argv": [
+          "settings",
+          "get",
+          "secure",
+          "multi_press_timeout"
+        ],
+        "expect": {
+          "op": "equals",
+          "value": "{ms}"
+        }
+      },
+      "revert": {
+        "mode": "restore_state"
+      },
+      "notes": {
+        "pt-BR": "Chave oculta; alguns fabricantes ignoram.",
+        "en": "Hidden key; some OEMs ignore it."
+      }
+    },
+    {
+      "id": "touch.anim.window",
+      "category": "TOQUE",
+      "type": "setting",
+      "title": {
+        "pt-BR": "Animação de janelas",
+        "en": "Window animation"
+      },
+      "summary": {
+        "pt-BR": "Acelera a resposta visual ao toque.",
+        "en": "Speeds up visual response to touch."
+      },
+      "scope": "system",
+      "privilege": "shizuku",
+      "risk": "low",
+      "minSdk": 21,
+      "oem": [
+        "any"
+      ],
+      "confidence": "alta",
+      "validated": false,
+      "experimental": false,
+      "params": {
+        "s": {
+          "type": "enum",
+          "values": [
+            "0",
+            "0.5",
+            "1"
+          ],
+          "default": "0.5"
+        }
+      },
+      "state": [
+        {
+          "kind": "settings",
+          "ns": "global",
+          "key": "window_animation_scale"
+        }
+      ],
+      "apply": [
+        [
+          "settings",
+          "put",
+          "global",
+          "window_animation_scale",
+          "{s}"
+        ]
+      ],
+      "read": {
+        "argv": [
+          "settings",
+          "get",
+          "global",
+          "window_animation_scale"
+        ],
+        "expect": {
+          "op": "numeric_equals",
+          "value": "{s}"
+        }
+      },
+      "revert": {
+        "mode": "restore_state"
+      }
+    },
+    {
+      "id": "touch.anim.transition",
+      "category": "TOQUE",
+      "type": "setting",
+      "title": {
+        "pt-BR": "Animação de transição",
+        "en": "Transition animation"
+      },
+      "summary": {
+        "pt-BR": "Acelera transições entre telas.",
+        "en": "Speeds up transitions between screens."
+      },
+      "scope": "system",
+      "privilege": "shizuku",
+      "risk": "low",
+      "minSdk": 21,
+      "oem": [
+        "any"
+      ],
+      "confidence": "alta",
+      "validated": false,
+      "experimental": false,
+      "params": {
+        "s": {
+          "type": "enum",
+          "values": [
+            "0",
+            "0.5",
+            "1"
+          ],
+          "default": "0.5"
+        }
+      },
+      "state": [
+        {
+          "kind": "settings",
+          "ns": "global",
+          "key": "transition_animation_scale"
+        }
+      ],
+      "apply": [
+        [
+          "settings",
+          "put",
+          "global",
+          "transition_animation_scale",
+          "{s}"
+        ]
+      ],
+      "read": {
+        "argv": [
+          "settings",
+          "get",
+          "global",
+          "transition_animation_scale"
+        ],
+        "expect": {
+          "op": "numeric_equals",
+          "value": "{s}"
+        }
+      },
+      "revert": {
+        "mode": "restore_state"
+      }
+    },
+    {
+      "id": "touch.anim.animator",
+      "category": "TOQUE",
+      "type": "setting",
+      "title": {
+        "pt-BR": "Duração das animações",
+        "en": "Animator duration"
+      },
+      "summary": {
+        "pt-BR": "Encurta a duração das animações do sistema.",
+        "en": "Shortens system animation duration."
+      },
+      "scope": "system",
+      "privilege": "shizuku",
+      "risk": "low",
+      "minSdk": 21,
+      "oem": [
+        "any"
+      ],
+      "confidence": "alta",
+      "validated": false,
+      "experimental": false,
+      "params": {
+        "s": {
+          "type": "enum",
+          "values": [
+            "0",
+            "0.5",
+            "1"
+          ],
+          "default": "0.5"
+        }
+      },
+      "state": [
+        {
+          "kind": "settings",
+          "ns": "global",
+          "key": "animator_duration_scale"
+        }
+      ],
+      "apply": [
+        [
+          "settings",
+          "put",
+          "global",
+          "animator_duration_scale",
+          "{s}"
+        ]
+      ],
+      "read": {
+        "argv": [
+          "settings",
+          "get",
+          "global",
+          "animator_duration_scale"
+        ],
+        "expect": {
+          "op": "numeric_equals",
+          "value": "{s}"
+        }
+      },
+      "revert": {
+        "mode": "restore_state"
+      }
+    },
+    {
+      "id": "touch.diag.show_touches",
+      "category": "TOQUE",
+      "type": "diagnostic",
+      "title": {
+        "pt-BR": "Mostrar toques",
+        "en": "Show touches"
+      },
+      "summary": {
+        "pt-BR": "Exibe um ponto onde a tela é tocada, para calibração.",
+        "en": "Shows a dot where the screen is touched, for calibration."
+      },
+      "scope": "system",
+      "privilege": "shizuku",
+      "risk": "low",
+      "minSdk": 21,
+      "oem": [
+        "any"
+      ],
+      "confidence": "alta",
+      "validated": false,
+      "experimental": false,
+      "state": [
+        {
+          "kind": "settings",
+          "ns": "system",
+          "key": "show_touches"
+        }
+      ],
+      "apply": [
+        [
+          "settings",
+          "put",
+          "system",
+          "show_touches",
+          "1"
+        ]
+      ],
+      "read": {
+        "argv": [
+          "settings",
+          "get",
+          "system",
+          "show_touches"
+        ],
+        "expect": {
+          "op": "equals",
+          "value": "1"
+        }
+      },
+      "revert": {
+        "mode": "restore_state"
+      }
+    },
+    {
+      "id": "touch.diag.pointer_location",
+      "category": "TOQUE",
+      "type": "diagnostic",
+      "title": {
+        "pt-BR": "Localização do ponteiro",
+        "en": "Pointer location"
+      },
+      "summary": {
+        "pt-BR": "Exibe coordenadas e trajetória do toque, para calibração.",
+        "en": "Shows touch coordinates and trail, for calibration."
+      },
+      "scope": "system",
+      "privilege": "shizuku",
+      "risk": "low",
+      "minSdk": 21,
+      "oem": [
+        "any"
+      ],
+      "confidence": "alta",
+      "validated": false,
+      "experimental": false,
+      "state": [
+        {
+          "kind": "settings",
+          "ns": "system",
+          "key": "pointer_location"
+        }
+      ],
+      "apply": [
+        [
+          "settings",
+          "put",
+          "system",
+          "pointer_location",
+          "1"
+        ]
+      ],
+      "read": {
+        "argv": [
+          "settings",
+          "get",
+          "system",
+          "pointer_location"
+        ],
+        "expect": {
+          "op": "equals",
+          "value": "1"
+        }
+      },
+      "revert": {
+        "mode": "restore_state"
+      }
+    },
+    {
+      "id": "engine.hwui.renderer",
+      "category": "MOTOR",
+      "type": "setting",
+      "title": {
+        "pt-BR": "Renderizador da interface",
+        "en": "UI renderer"
+      },
+      "summary": {
+        "pt-BR": "Escolhe Skia GL ou Skia Vulkan para a interface do Android.",
+        "en": "Chooses Skia GL or Skia Vulkan for the Android UI."
+      },
+      "scope": "system",
+      "privilege": "shizuku",
+      "risk": "low",
+      "minSdk": 29,
+      "oem": [
+        "any"
+      ],
+      "confidence": "alta",
+      "validated": false,
+      "experimental": false,
+      "restartApp": true,
+      "params": {
+        "r": {
+          "type": "enum",
+          "values": [
+            "skiagl",
+            "skiavk"
+          ],
+          "default": "skiagl"
+        }
+      },
+      "state": [
+        {
+          "kind": "prop",
+          "key": "debug.hwui.renderer"
+        }
+      ],
+      "apply": [
+        [
+          "setprop",
+          "debug.hwui.renderer",
+          "{r}"
+        ]
+      ],
+      "read": {
+        "argv": [
+          "getprop",
+          "debug.hwui.renderer"
+        ],
+        "expect": {
+          "op": "equals",
+          "value": "{r}"
+        }
+      },
+      "revert": {
+        "mode": "restore_state"
+      },
+      "notes": {
+        "pt-BR": "Vale para apps abertos depois. Jogos com motor próprio não são afetados.",
+        "en": "Applies to apps started afterwards. Games with their own engine are unaffected."
+      }
+    },
+    {
+      "id": "engine.angle.per_app",
+      "category": "MOTOR",
+      "type": "setting",
+      "title": {
+        "pt-BR": "ANGLE por jogo",
+        "en": "ANGLE per game"
+      },
+      "summary": {
+        "pt-BR": "Usa o ANGLE (OpenGL sobre Vulkan) ou o driver nativo só para este jogo.",
+        "en": "Uses ANGLE (OpenGL over Vulkan) or the native driver for this game only."
+      },
+      "scope": "game",
+      "privilege": "shizuku",
+      "risk": "low",
+      "minSdk": 29,
+      "oem": [
+        "any"
+      ],
+      "confidence": "média",
+      "validated": false,
+      "experimental": false,
+      "restartApp": true,
+      "params": {
+        "angle_mode": {
+          "type": "enum",
+          "values": [
+            "angle",
+            "native"
+          ],
+          "default": "angle"
+        },
+        "pkg": "game"
+      },
+      "state": [
+        {
+          "kind": "settings",
+          "ns": "global",
+          "key": "angle_gl_driver_selection_pkgs"
+        },
+        {
+          "kind": "settings",
+          "ns": "global",
+          "key": "angle_gl_driver_selection_values"
+        }
+      ],
+      "onExisting": "refuse_and_warn",
+      "apply": [
+        [
+          "settings",
+          "put",
+          "global",
+          "angle_gl_driver_selection_pkgs",
+          "{pkg}"
+        ],
+        [
+          "settings",
+          "put",
+          "global",
+          "angle_gl_driver_selection_values",
+          "{angle_mode}"
+        ]
+      ],
+      "read": {
+        "argv": [
+          "settings",
+          "get",
+          "global",
+          "angle_gl_driver_selection_values"
+        ],
+        "expect": {
+          "op": "equals",
+          "value": "{angle_mode}"
+        }
+      },
+      "revert": {
+        "mode": "commands",
+        "commands": [
+          [
+            "settings",
+            "delete",
+            "global",
+            "angle_gl_driver_selection_pkgs"
+          ],
+          [
+            "settings",
+            "delete",
+            "global",
+            "angle_gl_driver_selection_values"
+          ]
+        ]
+      },
+      "notes": {
+        "pt-BR": "Depende de o ANGLE existir no aparelho. Se já houver configuração, o app avisa e não sobrescreve.",
+        "en": "Requires ANGLE on the device. If a config exists, the app warns and does not overwrite."
+      }
+    },
+    {
+      "id": "engine.angle.all_apps",
+      "category": "MOTOR",
+      "type": "setting",
+      "title": {
+        "pt-BR": "ANGLE em todos os apps",
+        "en": "ANGLE for all apps"
+      },
+      "summary": {
+        "pt-BR": "Força o ANGLE em todos os apps. Pode causar falhas.",
+        "en": "Forces ANGLE for all apps. May cause failures."
+      },
+      "scope": "system",
+      "privilege": "shizuku",
+      "risk": "med",
+      "minSdk": 30,
+      "oem": [
+        "any"
+      ],
+      "confidence": "baixa",
+      "validated": false,
+      "experimental": true,
+      "state": [
+        {
+          "kind": "settings",
+          "ns": "global",
+          "key": "angle_gl_driver_all_angle"
+        }
+      ],
+      "apply": [
+        [
+          "settings",
+          "put",
+          "global",
+          "angle_gl_driver_all_angle",
+          "1"
+        ]
+      ],
+      "read": {
+        "argv": [
+          "settings",
+          "get",
+          "global",
+          "angle_gl_driver_all_angle"
+        ],
+        "expect": {
+          "op": "equals",
+          "value": "1"
+        }
+      },
+      "revert": {
+        "mode": "restore_state"
+      }
+    },
+    {
+      "id": "engine.hwui.dirty_regions",
+      "category": "MOTOR",
+      "type": "setting",
+      "title": {
+        "pt-BR": "Regiões sujas da interface",
+        "en": "UI dirty regions"
+      },
+      "summary": {
+        "pt-BR": "Desliga o redesenho parcial da interface do Android. Efeito pequeno.",
+        "en": "Turns off partial UI redraw on Android. Small effect."
+      },
+      "scope": "system",
+      "privilege": "shizuku",
+      "risk": "low",
+      "minSdk": 29,
+      "oem": [
+        "any"
+      ],
+      "confidence": "baixa",
+      "validated": false,
+      "experimental": true,
+      "restartApp": true,
+      "state": [
+        {
+          "kind": "prop",
+          "key": "debug.hwui.render_dirty_regions"
+        }
+      ],
+      "apply": [
+        [
+          "setprop",
+          "debug.hwui.render_dirty_regions",
+          "false"
+        ]
+      ],
+      "read": {
+        "argv": [
+          "getprop",
+          "debug.hwui.render_dirty_regions"
+        ],
+        "expect": {
+          "op": "equals",
+          "value": "false"
+        }
+      },
+      "revert": {
+        "mode": "restore_state"
+      },
+      "notes": {
+        "pt-BR": "Medir antes de manter.",
+        "en": "Measure before keeping."
+      }
+    },
+    {
+      "id": "engine.app.restart",
+      "category": "MOTOR",
+      "type": "action",
+      "title": {
+        "pt-BR": "Reiniciar o jogo",
+        "en": "Restart game"
+      },
+      "summary": {
+        "pt-BR": "Fecha e abre o jogo de novo para aplicar os ajustes.",
+        "en": "Closes and reopens the game to apply the settings."
+      },
+      "scope": "game",
+      "privilege": "shizuku",
+      "risk": "low",
+      "minSdk": 21,
+      "oem": [
+        "any"
+      ],
+      "confidence": "alta",
+      "validated": false,
+      "experimental": false,
+      "params": {
+        "pkg": "game"
+      },
+      "confirm": {
+        "message": {
+          "pt-BR": "Isso fecha o jogo e abre de novo.",
+          "en": "This closes the game and opens it again."
+        }
+      },
+      "apply": [
+        [
+          "am",
+          "force-stop",
+          "{pkg}"
+        ],
+        [
+          "monkey",
+          "-p",
+          "{pkg}",
+          "-c",
+          "android.intent.category.LAUNCHER",
+          "1"
+        ]
+      ],
+      "read": {
+        "argv": [
+          "pidof",
+          "{pkg}"
+        ],
+        "expect": {
+          "op": "nonempty"
+        }
+      },
+      "revert": {
+        "mode": "none"
+      }
+    },
+    {
+      "id": "fps.refresh.peak_aosp",
+      "category": "FPS_AUMENTAR",
+      "type": "setting",
+      "title": {
+        "pt-BR": "Taxa de atualização máxima",
+        "en": "Peak refresh rate"
+      },
+      "summary": {
+        "pt-BR": "Libera a taxa de atualização máxima do display (chave padrão do Android).",
+        "en": "Unlocks the display's peak refresh rate (standard Android key)."
+      },
+      "scope": "system",
+      "privilege": "shizuku",
+      "risk": "low",
+      "minSdk": 29,
+      "oem": [
+        "any"
+      ],
+      "confidence": "média",
+      "validated": false,
+      "experimental": false,
+      "params": {
+        "hz": {
+          "type": "enum",
+          "from": "display.supportedRefreshRates"
+        }
+      },
+      "state": [
+        {
+          "kind": "settings",
+          "ns": "system",
+          "key": "peak_refresh_rate"
+        }
+      ],
+      "apply": [
+        [
+          "settings",
+          "put",
+          "system",
+          "peak_refresh_rate",
+          "{hz}.0"
+        ]
+      ],
+      "read": {
+        "argv": [
+          "settings",
+          "get",
+          "system",
+          "peak_refresh_rate"
+        ],
+        "expect": {
+          "op": "numeric_equals",
+          "value": "{hz}"
+        }
+      },
+      "revert": {
+        "mode": "restore_state"
+      },
+      "notes": {
+        "pt-BR": "Vários fabricantes usam outra chave.",
+        "en": "Many OEMs use a different key."
+      }
+    },
+    {
+      "id": "fps.refresh.samsung_mode",
+      "category": "FPS_AUMENTAR",
+      "type": "setting",
+      "title": {
+        "pt-BR": "Modo de atualização (Samsung)",
+        "en": "Refresh mode (Samsung)"
+      },
+      "summary": {
+        "pt-BR": "Alterna o modo de taxa de atualização do One UI.",
+        "en": "Switches the One UI refresh rate mode."
+      },
+      "scope": "system",
+      "privilege": "shizuku",
+      "risk": "low",
+      "minSdk": 21,
+      "oem": [
+        "samsung"
+      ],
+      "confidence": "média",
+      "validated": false,
+      "experimental": false,
+      "params": {
+        "mode": {
+          "type": "enum",
+          "values": [
+            "1",
+            "2"
+          ],
+          "default": "2"
+        }
+      },
+      "state": [
+        {
+          "kind": "settings",
+          "ns": "secure",
+          "key": "refresh_rate_mode"
+        }
+      ],
+      "apply": [
+        [
+          "settings",
+          "put",
+          "secure",
+          "refresh_rate_mode",
+          "{mode}"
+        ]
+      ],
+      "read": {
+        "argv": [
+          "settings",
+          "get",
+          "secure",
+          "refresh_rate_mode"
+        ],
+        "expect": {
+          "op": "equals",
+          "value": "{mode}"
+        }
+      },
+      "revert": {
+        "mode": "restore_state"
+      },
+      "notes": {
+        "pt-BR": "Confirmar o significado dos valores no aparelho (1 padrão, 2 alta).",
+        "en": "Confirm value meaning on the device (1 standard, 2 high)."
+      }
+    },
+    {
+      "id": "fps.refresh.xiaomi_user_rate",
+      "category": "FPS_AUMENTAR",
+      "type": "setting",
+      "title": {
+        "pt-BR": "Taxa de atualização (Xiaomi)",
+        "en": "Refresh rate (Xiaomi)"
+      },
+      "summary": {
+        "pt-BR": "Define a taxa de atualização escolhida pelo usuário no MIUI/HyperOS.",
+        "en": "Sets the user-chosen refresh rate on MIUI/HyperOS."
+      },
+      "scope": "system",
+      "privilege": "shizuku",
+      "risk": "low",
+      "minSdk": 21,
+      "oem": [
+        "xiaomi",
+        "redmi",
+        "poco"
+      ],
+      "confidence": "média",
+      "validated": false,
+      "experimental": false,
+      "params": {
+        "hz": {
+          "type": "enum",
+          "from": "display.supportedRefreshRates"
+        }
+      },
+      "state": [
+        {
+          "kind": "settings",
+          "ns": "system",
+          "key": "user_refresh_rate"
+        }
+      ],
+      "apply": [
+        [
+          "settings",
+          "put",
+          "system",
+          "user_refresh_rate",
+          "{hz}"
+        ]
+      ],
+      "read": {
+        "argv": [
+          "settings",
+          "get",
+          "system",
+          "user_refresh_rate"
+        ],
+        "expect": {
+          "op": "numeric_equals",
+          "value": "{hz}"
+        }
+      },
+      "revert": {
+        "mode": "restore_state"
+      }
+    },
+    {
+      "id": "fps.display.preferred_mode",
+      "category": "FPS_AUMENTAR",
+      "type": "setting",
+      "title": {
+        "pt-BR": "Modo de tela preferido",
+        "en": "Preferred display mode"
+      },
+      "summary": {
+        "pt-BR": "Define o modo de display (resolução e taxa) preferido do usuário.",
+        "en": "Sets the user's preferred display mode (resolution and rate)."
+      },
+      "scope": "system",
+      "privilege": "shizuku",
+      "risk": "low",
+      "minSdk": 33,
+      "oem": [
+        "any"
+      ],
+      "confidence": "média",
+      "validated": false,
+      "experimental": false,
+      "params": {
+        "hz": {
+          "type": "enum",
+          "from": "display.supportedRefreshRates"
+        }
+      },
+      "computed": {
+        "w": "display.currentPhysicalWidth",
+        "h": "display.currentPhysicalHeight"
+      },
+      "state": [
+        {
+          "kind": "preferred_display_mode"
+        }
+      ],
+      "apply": [
+        [
+          "cmd",
+          "display",
+          "set-user-preferred-display-mode",
+          "{w}",
+          "{h}",
+          "{hz}"
+        ]
+      ],
+      "read": {
+        "argv": [
+          "cmd",
+          "display",
+          "get-user-preferred-display-mode"
+        ],
+        "parser": "preferred_display_mode",
+        "fixtureCapture": true,
+        "expect": {
+          "op": "contains",
+          "value": "{hz}"
+        }
+      },
+      "revert": {
+        "mode": "commands",
+        "commands": [
+          [
+            "cmd",
+            "display",
+            "clear-user-preferred-display-mode"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "fps.egl.swapinterval",
+      "category": "FPS_AUMENTAR",
+      "type": "setting",
+      "title": {
+        "pt-BR": "Desligar sincronismo EGL",
+        "en": "Disable EGL vsync"
+      },
+      "summary": {
+        "pt-BR": "Experimental: remove o limite de vsync em apps OpenGL. Pode causar tearing e aquecimento.",
+        "en": "Experimental: removes the vsync cap in OpenGL apps. May cause tearing and heat."
+      },
+      "scope": "system",
+      "privilege": "shizuku",
+      "risk": "high",
+      "minSdk": 21,
+      "oem": [
+        "any"
+      ],
+      "confidence": "baixa",
+      "validated": false,
+      "experimental": true,
+      "restartApp": true,
+      "state": [
+        {
+          "kind": "prop",
+          "key": "debug.egl.swapinterval"
+        }
+      ],
+      "apply": [
+        [
+          "setprop",
+          "debug.egl.swapinterval",
+          "0"
+        ]
+      ],
+      "read": {
+        "argv": [
+          "getprop",
+          "debug.egl.swapinterval"
+        ],
+        "expect": {
+          "op": "equals",
+          "value": "0"
+        }
+      },
+      "revert": {
+        "mode": "restore_state",
+        "defaultIfEmpty": "-1"
+      }
+    },
+    {
+      "id": "stable.refresh.lock",
+      "category": "FPS_ESTABILIZAR",
+      "type": "setting",
+      "title": {
+        "pt-BR": "Travar taxa de atualização",
+        "en": "Lock refresh rate"
+      },
+      "summary": {
+        "pt-BR": "Fixa mínimo e máximo na mesma taxa para evitar oscilação.",
+        "en": "Pins minimum and peak to the same rate to avoid fluctuation."
+      },
+      "scope": "system",
+      "privilege": "shizuku",
+      "risk": "low",
+      "minSdk": 29,
+      "oem": [
+        "any"
+      ],
+      "confidence": "média",
+      "validated": false,
+      "experimental": false,
+      "params": {
+        "hz": {
+          "type": "enum",
+          "from": "display.supportedRefreshRates"
+        }
+      },
+      "state": [
+        {
+          "kind": "settings",
+          "ns": "system",
+          "key": "min_refresh_rate"
+        },
+        {
+          "kind": "settings",
+          "ns": "system",
+          "key": "peak_refresh_rate"
+        }
+      ],
+      "apply": [
+        [
+          "settings",
+          "put",
+          "system",
+          "min_refresh_rate",
+          "{hz}.0"
+        ],
+        [
+          "settings",
+          "put",
+          "system",
+          "peak_refresh_rate",
+          "{hz}.0"
+        ]
+      ],
+      "read": {
+        "argv": [
+          "settings",
+          "get",
+          "system",
+          "min_refresh_rate"
+        ],
+        "expect": {
+          "op": "numeric_equals",
+          "value": "{hz}"
+        }
+      },
+      "revert": {
+        "mode": "restore_state"
+      }
+    },
+    {
+      "id": "stable.game.fps_cap",
+      "category": "FPS_ESTABILIZAR",
+      "type": "setting",
+      "title": {
+        "pt-BR": "Limitar FPS do jogo",
+        "en": "Cap game FPS"
+      },
+      "summary": {
+        "pt-BR": "Limita os quadros do jogo a um valor que o aparelho sustenta.",
+        "en": "Caps the game's frames at a value the device can sustain."
+      },
+      "scope": "game",
+      "privilege": "shizuku",
+      "risk": "low",
+      "minSdk": 33,
+      "oem": [
+        "any"
+      ],
+      "confidence": "média",
+      "validated": false,
+      "experimental": false,
+      "params": {
+        "fps": {
+          "type": "enum",
+          "from": "game.supportedFps",
+          "fallback": [
+            "30",
+            "45",
+            "60",
+            "90",
+            "120"
+          ],
+          "default": "60"
+        },
+        "pkg": "game"
+      },
+      "apply": [
+        [
+          "cmd",
+          "game",
+          "set",
+          "--mode",
+          "performance",
+          "--fps",
+          "{fps}",
+          "{pkg}"
+        ]
+      ],
+      "read": {
+        "argv": [
+          "cmd",
+          "game",
+          "list-configs",
+          "{pkg}"
+        ],
+        "parser": "game_config_for_pkg",
+        "fixtureCapture": true,
+        "expect": {
+          "op": "equals",
+          "value": "{fps}"
+        }
+      },
+      "revert": {
+        "mode": "commands",
+        "commands": [
+          [
+            "cmd",
+            "game",
+            "reset",
+            "{pkg}"
+          ]
+        ]
+      },
+      "merge": {
+        "group": "cmd_game_set",
+        "base": [
+          "cmd",
+          "game",
+          "set"
+        ],
+        "flag": "--fps",
+        "param": "fps",
+        "tail": [
+          "{pkg}"
+        ],
+        "requiresMode": "performance"
+      }
+    },
+    {
+      "id": "stable.dnd.priority",
+      "category": "FPS_ESTABILIZAR",
+      "type": "setting",
+      "title": {
+        "pt-BR": "Não perturbe (prioridade)",
+        "en": "Do Not Disturb (priority)"
+      },
+      "summary": {
+        "pt-BR": "Bloqueia notificações que interrompem o jogo.",
+        "en": "Blocks notifications that interrupt the game."
+      },
+      "scope": "system",
+      "privilege": "shizuku",
+      "risk": "low",
+      "minSdk": 28,
+      "oem": [
+        "any"
+      ],
+      "confidence": "alta",
+      "validated": false,
+      "experimental": false,
+      "state": [
+        {
+          "kind": "settings",
+          "ns": "global",
+          "key": "zen_mode"
+        }
+      ],
+      "apply": [
+        [
+          "cmd",
+          "notification",
+          "set_dnd",
+          "priority"
+        ]
+      ],
+      "read": {
+        "argv": [
+          "settings",
+          "get",
+          "global",
+          "zen_mode"
+        ],
+        "expect": {
+          "op": "equals",
+          "value": "1"
+        }
+      },
+      "revert": {
+        "mode": "restore_state",
+        "template": [
+          "cmd",
+          "notification",
+          "set_dnd",
+          "{mapped}"
+        ],
+        "valueMap": {
+          "0": "off",
+          "1": "priority",
+          "2": "none",
+          "3": "alarms"
+        }
+      }
+    },
+    {
+      "id": "stable.net.low_latency",
+      "category": "FPS_ESTABILIZAR",
+      "type": "setting",
+      "title": {
+        "pt-BR": "Wi-Fi de baixa latência",
+        "en": "Wi-Fi low latency"
+      },
+      "summary": {
+        "pt-BR": "Pede ao Wi-Fi o modo de baixa latência. Melhora o ping, não o FPS.",
+        "en": "Asks Wi-Fi for low-latency mode. Improves ping, not FPS."
+      },
+      "scope": "system",
+      "privilege": "shizuku",
+      "risk": "low",
+      "minSdk": 30,
+      "oem": [
+        "any"
+      ],
+      "confidence": "média",
+      "validated": false,
+      "experimental": false,
+      "probe": [
+        {
+          "argv": [
+            "cmd",
+            "wifi",
+            "status"
+          ],
+          "expect": {
+            "op": "nonempty"
+          }
+        }
+      ],
+      "apply": [
+        [
+          "cmd",
+          "wifi",
+          "force-low-latency-mode",
+          "enabled"
+        ]
+      ],
+      "read": {
+        "argv": [
+          "dumpsys",
+          "wifi"
+        ],
+        "parser": "wifi_low_latency",
+        "fixtureCapture": true,
+        "expect": {
+          "op": "equals",
+          "value": "enabled"
+        }
+      },
+      "revert": {
+        "mode": "commands",
+        "commands": [
+          [
+            "cmd",
+            "wifi",
+            "force-low-latency-mode",
+            "disabled"
+          ]
+        ]
+      },
+      "notes": {
+        "pt-BR": "Só Wi-Fi e só em aparelhos que suportam.",
+        "en": "Wi-Fi only, on supported devices."
+      }
+    },
+    {
+      "id": "stable.battery.adaptive_off",
+      "category": "FPS_ESTABILIZAR",
+      "type": "setting",
+      "title": {
+        "pt-BR": "Desligar bateria adaptável",
+        "en": "Turn off adaptive battery"
+      },
+      "summary": {
+        "pt-BR": "Evita que o sistema limite o jogo por padrões de uso.",
+        "en": "Prevents the system from limiting the game based on usage patterns."
+      },
+      "scope": "system",
+      "privilege": "shizuku",
+      "risk": "low",
+      "minSdk": 28,
+      "oem": [
+        "any"
+      ],
+      "confidence": "alta",
+      "validated": false,
+      "experimental": false,
+      "state": [
+        {
+          "kind": "settings",
+          "ns": "global",
+          "key": "adaptive_battery_management_enabled"
+        }
+      ],
+      "apply": [
+        [
+          "settings",
+          "put",
+          "global",
+          "adaptive_battery_management_enabled",
+          "0"
+        ]
+      ],
+      "read": {
+        "argv": [
+          "settings",
+          "get",
+          "global",
+          "adaptive_battery_management_enabled"
+        ],
+        "expect": {
+          "op": "equals",
+          "value": "0"
+        }
+      },
+      "revert": {
+        "mode": "restore_state"
+      }
+    },
+    {
+      "id": "shaders.precheck.storage",
+      "category": "SHADERS",
+      "type": "readonly",
+      "title": {
+        "pt-BR": "Verificar espaço e cache",
+        "en": "Check storage and cache"
+      },
+      "summary": {
+        "pt-BR": "Confere o espaço livre e guarda o tamanho atual do cache do jogo.",
+        "en": "Checks free space and records the game's current cache size."
+      },
+      "scope": "game",
+      "privilege": "shizuku",
+      "risk": "low",
+      "minSdk": 21,
+      "oem": [
+        "any"
+      ],
+      "confidence": "alta",
+      "validated": false,
+      "experimental": false,
+      "params": {
+        "pkg": "game"
+      },
+      "reads": [
+        {
+          "argv": [
+            "df",
+            "/data"
+          ],
+          "parser": "df_free_gb",
+          "fixtureCapture": true
+        },
+        {
+          "argv": [
+            "dumpsys",
+            "diskstats"
+          ],
+          "parser": "diskstats_cache_for_pkg",
+          "fixtureCapture": true
+        }
+      ],
+      "rules": {
+        "minFreeGB": 3,
+        "saveBaseline": "cacheBytes"
+      }
+    },
+    {
+      "id": "shaders.precheck.conditions",
+      "category": "SHADERS",
+      "type": "readonly",
+      "title": {
+        "pt-BR": "Verificar bateria e temperatura",
+        "en": "Check battery and temperature"
+      },
+      "summary": {
+        "pt-BR": "Só prossegue com bateria suficiente e aparelho frio.",
+        "en": "Proceeds only with enough battery and a cool device."
+      },
+      "scope": "system",
+      "privilege": "shizuku",
+      "risk": "low",
+      "minSdk": 21,
+      "oem": [
+        "any"
+      ],
+      "confidence": "média",
+      "validated": false,
+      "experimental": false,
+      "params": {},
+      "reads": [
+        {
+          "argv": [
+            "dumpsys",
+            "battery"
+          ],
+          "parser": "battery_level_charging",
+          "fixtureCapture": true
+        },
+        {
+          "argv": [
+            "dumpsys",
+            "thermalservice"
+          ],
+          "parser": "thermal_status",
+          "fixtureCapture": true
+        }
+      ],
+      "rules": {
+        "minBatteryPct": 30,
+        "orCharging": true,
+        "maxThermalStatus": "LIGHT"
+      }
+    },
+    {
+      "id": "shaders.warmup.prepare_code",
+      "category": "SHADERS",
+      "type": "ref",
+      "title": {
+        "pt-BR": "Preparar o código do jogo",
+        "en": "Prepare game code"
+      },
+      "summary": {
+        "pt-BR": "Compila o código do jogo antes do aquecimento.",
+        "en": "Compiles the game code before warm-up."
+      },
+      "scope": "game",
+      "privilege": "shizuku",
+      "risk": "low",
+      "minSdk": 21,
+      "oem": [
+        "any"
+      ],
+      "confidence": "alta",
+      "validated": false,
+      "experimental": false,
+      "ref": "cpu.art.compile",
+      "refParams": {
+        "filter": "speed-profile"
+      },
+      "params": {
+        "pkg": "game"
+      }
+    },
+    {
+      "id": "shaders.warmup.launch",
+      "category": "SHADERS",
+      "type": "action",
+      "title": {
+        "pt-BR": "Abrir o jogo e aquecer",
+        "en": "Launch game and warm up"
+      },
+      "summary": {
+        "pt-BR": "Abre o jogo e orienta uma partida completa para o jogo montar seus shaders.",
+        "en": "Opens the game and guides a full match so the game builds its shaders."
+      },
+      "scope": "game",
+      "privilege": "shizuku",
+      "risk": "low",
+      "minSdk": 21,
+      "oem": [
+        "any"
+      ],
+      "confidence": "alta",
+      "validated": false,
+      "experimental": false,
+      "params": {
+        "pkg": "game"
+      },
+      "apply": [
+        [
+          "am",
+          "force-stop",
+          "{pkg}"
+        ],
+        [
+          "monkey",
+          "-p",
+          "{pkg}",
+          "-c",
+          "android.intent.category.LAUNCHER",
+          "1"
+        ]
+      ],
+      "read": {
+        "argv": [
+          "pidof",
+          "{pkg}"
+        ],
+        "expect": {
+          "op": "nonempty"
+        }
+      },
+      "revert": {
+        "mode": "none"
+      },
+      "guide": {
+        "pt-BR": "Jogue uma partida completa ou 10 minutos em locais variados. Mantenha o aparelho carregando e frio.",
+        "en": "Play one full match or 10 minutes in varied places. Keep the device charging and cool."
+      }
+    },
+    {
+      "id": "shaders.warmup.measure",
+      "category": "SHADERS",
+      "type": "measure",
+      "title": {
+        "pt-BR": "Medir fluidez e cache",
+        "en": "Measure smoothness and cache"
+      },
+      "summary": {
+        "pt-BR": "Compara a variação de frames e o crescimento do cache antes e depois.",
+        "en": "Compares frame variation and cache growth before and after."
+      },
+      "scope": "game",
+      "privilege": "shizuku",
+      "risk": "low",
+      "minSdk": 21,
+      "oem": [
+        "any"
+      ],
+      "confidence": "média",
+      "validated": false,
+      "experimental": false,
+      "params": {
+        "pkg": "game",
+        "layer": {
+          "type": "derived",
+          "from": "surfaceflinger.layerFor(pkg)"
+        }
+      },
+      "sampleSeconds": 60,
+      "reads": [
+        {
+          "argv": [
+            "dumpsys",
+            "SurfaceFlinger",
+            "--list"
+          ],
+          "parser": "layer_for_pkg",
+          "fixtureCapture": true
+        },
+        {
+          "argv": [
+            "dumpsys",
+            "SurfaceFlinger",
+            "--latency",
+            "{layer}"
+          ],
+          "parser": "frame_latency",
+          "fixtureCapture": true
+        },
+        {
+          "argv": [
+            "dumpsys",
+            "diskstats"
+          ],
+          "parser": "diskstats_cache_for_pkg",
+          "fixtureCapture": true
+        }
+      ],
+      "outputs": [
+        "p95FrameTimeMs",
+        "jankPct",
+        "cacheGrowthBytes"
+      ],
+      "resultSource": "Estimado",
+      "notes": {
+        "pt-BR": "O formato da camada muda por versão do Android. Se falhar, mostrar Indisponível.",
+        "en": "The layer format changes by Android version. If it fails, show Unavailable."
+      }
+    }
+  ]
+}

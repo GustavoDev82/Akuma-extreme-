@@ -1,0 +1,6 @@
+{
+  "name": "Método da Akuma",
+  "description": "Aplicativo Android de desempenho para jogos com interface web local, telemetria real e motor de ajustes via Shizuku (sem root).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
