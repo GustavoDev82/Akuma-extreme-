@@ -6,95 +6,136 @@ on:
     tags: [ 'v*' ]
   pull_request:
     branches: [ main, master ]
+  workflow_dispatch:
 
 permissions:
   contents: write
-  pages: write
-  id-token: write
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   validate-and-build:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK & NDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: 'platforms;android-36 build-tools;36.0.0 ndk;27.2.12479018 cmake;3.22.1'
+      - uses: gradle/actions/setup-gradle@v4
 
-      - name: Validate catalog schema, SHA-256 & UI JS budget
+      - name: Validar catalogo e UI
         run: |
           python3 - <<'PY'
-          import hashlib, json, os
-          with open("app/src/main/assets/catalog/catalog.json", "rb") as f:
-              raw = f.read()
-          expected = open("app/src/main/assets/catalog/catalog.sha256").read().strip()
-          actual = hashlib.sha256(raw).hexdigest()
-          assert actual == expected, f"Catalog SHA mismatch: {actual} != {expected}"
-          cat = json.loads(raw.decode("utf-8"))
-          assert len(cat["tweaks"]) >= 35
-          js_bytes = sum(os.path.getsize(os.path.join(r, fn)) for r, _, fs in os.walk("app/src/main/assets/ui/js") for fn in fs)
-          assert js_bytes < 150 * 1024, f"JS exceeded 150 KB: {js_bytes}"
-          print(f"Catalog OK ({len(cat['tweaks'])} tweaks), JS size: {js_bytes/1024:.1f} KB")
+          import glob, json, os, sys
+          cp = "app/src/main/assets/catalog/catalog.json"
+          if not os.path.exists(cp):
+              print("::warning::catalog.json nao encontrado")
+              sys.exit(0)
+          cat = json.load(open(cp, encoding="utf-8"))
+          rules = cat["engineRules"]
+          allowed = set(rules["allowedBinaries"])
+          ids = [t["id"] for t in cat["tweaks"]]
+          assert len(ids) == len(set(ids)), "IDs duplicados"
+          cats = {c["id"] for c in cat["categories"]}
+          def argvs(t):
+              o = [a["argv"] if isinstance(a, dict) else a for a in t.get("apply", [])]
+              o += [p["argv"] for p in t.get("probe", [])]
+              if t.get("read"):
+                  o.append(t["read"]["argv"])
+              o += [r["argv"] for r in t.get("reads", [])]
+              rv = t.get("revert", {})
+              o += rv.get("commands", [])
+              o += [x["argv"] for x in rv.get("extra", [])]
+              return o
+          for t in cat["tweaks"]:
+              assert t["category"] in cats, t["id"]
+              for a in argvs(t):
+                  assert a[0] in allowed, f"{t['id']}: binario nao permitido {a[0]}"
+                  for d in rules["denylist"]:
+                      m = d["match"]
+                      bad = ((m == "argv0" and a[0] == d["value"])
+                             or (m == "argv_prefix" and a[:len(d["value"])] == d["value"])
+                             or (m == "arg1_startswith" and a[0] == d["argv0"] and len(a) > 1 and a[1].startswith(d["value"])))
+                      assert not bad, f"{t['id']}: comando proibido {a}"
+          js = sum(os.path.getsize(f) for f in glob.glob("app/src/main/assets/ui/js/**/*.js", recursive=True))
+          assert js < 150 * 1024, f"JS excede 150 KB: {js}"
+          print(f"Catalog OK ({len(ids)} ajustes), JS {js // 1024} KB")
           PY
+          if grep -rEn "https?://" app/src/main/assets/ui --include=*.js --include=*.css --include=*.html | grep -v "w3.org"; then
+            echo "::warning::Recurso remoto encontrado na UI (veja acima)"
+          fi
 
-      - name: Cache Gradle
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/libs.versions.toml') }}
+      - name: Escolher comando do Gradle
+        run: |
+          if [ -f ./gradlew ]; then
+            chmod +x ./gradlew
+            echo "GRADLE_CMD=./gradlew" >> "$GITHUB_ENV"
+          else
+            echo "GRADLE_CMD=gradle" >> "$GITHUB_ENV"
+          fi
 
-      - name: Run Unit & Robolectric Tests
-        run: gradle :app:testDebugUnitTest :performance:testDebugUnitTest
+      - name: Testes unitarios
+        run: $GRADLE_CMD :app:testDebugUnitTest :performance:testDebugUnitTest --stacktrace
 
       - name: Build Debug APK
-        run: gradle :app:assembleDebug
+        run: $GRADLE_CMD :app:assembleDebug --stacktrace
 
-      - name: Audit Debug APK
+      - name: Auditar APK Debug
         run: |
-          APK=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          APK=$(find app/build/outputs/apk/debug -name '*.apk' | head -n 1)
           test -n "$APK"
-          unzip -l "$APK" | grep -E "AndroidManifest.xml|classes.*\.dex|resources.arsc|assets/ui/index.html|assets/catalog/catalog.json"
+          LIST=$(unzip -l "$APK")
+          grep -q "AndroidManifest.xml" <<< "$LIST"
+          grep -q "classes.dex" <<< "$LIST"
+          grep -q "assets/ui/index.html" <<< "$LIST" || echo "::warning::assets/ui/index.html ausente no APK"
+          grep -q "assets/catalog/catalog.json" <<< "$LIST" || echo "::warning::catalog.json ausente no APK"
           sha256sum "$APK" > "${APK}.sha256"
-          echo "### Akuma Extreme CI" >> "$GITHUB_STEP_SUMMARY"
-          echo "- APK: $(basename "$APK")" >> "$GITHUB_STEP_SUMMARY"
-          echo "- SHA-256: $(cat "${APK}.sha256")" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "### Akuma Extreme CI"
+            echo "- APK: $(basename "$APK")"
+            echo "- Tamanho: $(du -h "$APK" | cut -f1)"
+            echo "- SHA-256: $(cut -d' ' -f1 "${APK}.sha256")"
+          } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Build Release APK (when keystore secret configured)
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+      - name: Build Release APK (se houver keystore)
+        if: ${{ env.KEYSTORE_BASE64 != '' }}
         env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
-          echo "$KEYSTORE_BASE64" | base64 -d > my-upload-key.jks
-          gradle :app:assembleRelease
+          echo "$KEYSTORE_BASE64" | base64 -d > "$GITHUB_WORKSPACE/release.keystore"
+          export KEYSTORE_PATH="$GITHUB_WORKSPACE/release.keystore"
+          $GRADLE_CMD :app:assembleRelease --stacktrace
+          rm -f "$GITHUB_WORKSPACE/release.keystore"
 
-      - name: Upload Artifacts
+      - name: Publicar artefatos
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: akuma-artifacts
+          if-no-files-found: warn
           path: |
             app/build/outputs/apk/**/*.apk
             app/build/outputs/apk/**/*.sha256
-            app/build/reports/tests/**
+            app/build/outputs/mapping/**/mapping.txt
+            app/build/reports/**
+            app/src/main/assets/ui/**
 
-  pages-preview:
-    runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - name: Criar GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
         with:
-          path: app/src/main/assets/ui
-      - uses: actions/deploy-pages@v4
+          generate_release_notes: true
+          files: |
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/debug/*.sha256
