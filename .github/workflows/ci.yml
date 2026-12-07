@@ -31,6 +31,19 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Generate debug.keystore
+        run: |
+          keytool -genkeypair \
+            -v \
+            -keystore debug.keystore \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
       - name: Validar catalogo e UI
         run: |
           python3 - <<'PY'
@@ -97,12 +110,12 @@ jobs:
           grep -q "classes.dex" <<< "$LIST"
           grep -q "assets/ui/index.html" <<< "$LIST" || echo "::warning::assets/ui/index.html ausente no APK"
           grep -q "assets/catalog/catalog.json" <<< "$LIST" || echo "::warning::catalog.json ausente no APK"
-          sha256sum "$APK" > "${APK}.sha256"
+          sha256sum "\( APK" > " \){APK}.sha256"
           {
             echo "### Akuma Extreme CI"
             echo "- APK: $(basename "$APK")"
             echo "- Tamanho: $(du -h "$APK" | cut -f1)"
-            echo "- SHA-256: $(cut -d' ' -f1 "${APK}.sha256")"
+            echo "- SHA-256: \( (cut -d' ' -f1 " \){APK}.sha256")"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build Release APK (se houver keystore)
