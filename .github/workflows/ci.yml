@@ -109,14 +109,15 @@ jobs:
           find app/build/outputs -type f -name "*.apk" || true
           echo "======================"
 
-          APK=$(find app/build/outputs/apk/debug -type f -name "*.apk" | head -n 1 || true)
+          # Limpa qualquer \r ou newline que o find possa ter deixado
+          APK=$(find app/build/outputs/apk/debug -type f -name "*.apk" | head -n 1 | tr -d '\r\n' || true)
 
           if [ -z "$APK" ] || [ ! -f "$APK" ]; then
             echo "::error::Nenhum APK debug encontrado em app/build/outputs/apk/debug"
             exit 1
           fi
 
-          echo "APK encontrado: $APK"
+          echo "APK encontrado: [$APK]"
           ls -lh "$APK"
 
           LIST=$(unzip -l "$APK")
@@ -125,12 +126,15 @@ jobs:
           echo "$LIST" | grep -q "assets/ui/index.html" || echo "::warning::assets/ui/index.html ausente no APK"
           echo "$LIST" | grep -q "assets/catalog/catalog.json" || echo "::warning::catalog.json ausente no APK"
 
-          sha256sum "\( APK" > " \){APK}.sha256"
+          # Hash de forma segura
+          HASH_FILE="${APK}.sha256"
+          sha256sum "$APK" | tee "$HASH_FILE"
+
           {
             echo "### Akuma Extreme CI"
             echo "- APK: $(basename "$APK")"
             echo "- Tamanho: $(du -h "$APK" | cut -f1)"
-            echo "- SHA-256: \( (cut -d' ' -f1 " \){APK}.sha256")"
+            echo "- SHA-256: $(cut -d' ' -f1 "$HASH_FILE")"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build Release APK (se houver keystore)
