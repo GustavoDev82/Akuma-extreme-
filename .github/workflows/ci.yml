@@ -103,13 +103,28 @@ jobs:
 
       - name: Auditar APK Debug
         run: |
-          APK=$(find app/build/outputs/apk/debug -name '*.apk' | head -n 1)
-          test -n "$APK"
+          set -euo pipefail
+
+          echo "=== Procurando APKs ==="
+          find app/build/outputs -type f -name "*.apk" || true
+          echo "======================"
+
+          APK=$(find app/build/outputs/apk/debug -type f -name "*.apk" | head -n 1 || true)
+
+          if [ -z "$APK" ] || [ ! -f "$APK" ]; then
+            echo "::error::Nenhum APK debug encontrado em app/build/outputs/apk/debug"
+            exit 1
+          fi
+
+          echo "APK encontrado: $APK"
+          ls -lh "$APK"
+
           LIST=$(unzip -l "$APK")
-          grep -q "AndroidManifest.xml" <<< "$LIST"
-          grep -q "classes.dex" <<< "$LIST"
-          grep -q "assets/ui/index.html" <<< "$LIST" || echo "::warning::assets/ui/index.html ausente no APK"
-          grep -q "assets/catalog/catalog.json" <<< "$LIST" || echo "::warning::catalog.json ausente no APK"
+          echo "$LIST" | grep -q "AndroidManifest.xml"
+          echo "$LIST" | grep -q "classes.dex"
+          echo "$LIST" | grep -q "assets/ui/index.html" || echo "::warning::assets/ui/index.html ausente no APK"
+          echo "$LIST" | grep -q "assets/catalog/catalog.json" || echo "::warning::catalog.json ausente no APK"
+
           sha256sum "\( APK" > " \){APK}.sha256"
           {
             echo "### Akuma Extreme CI"
