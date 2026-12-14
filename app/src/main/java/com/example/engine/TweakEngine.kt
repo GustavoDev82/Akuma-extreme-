@@ -365,13 +365,37 @@ class TweakEngine(
           }
         }
         val outcome = if (allOk) TweakOutcome.APPLIED else TweakOutcome.FAILED
+        val now = System.currentTimeMillis()
         for ((tId, pVal) in mergedTargets) {
+          val def = findTweak(tId)
+          if (allOk && def != null) {
+            dao.insertSnapshot(
+              com.example.data.TweakSnapshotEntity(
+                tweakId = tId,
+                pkg = pkg,
+                savedStateJson = "{}",
+                appliedAtMs = now,
+                sessionScoped = sessionScoped,
+              ),
+            )
+          }
+          dao.insertAudit(
+            com.example.data.AuditTrailEntity(
+              tweakId = tId,
+              pkg = pkg,
+              action = "apply",
+              outcome = outcome.name,
+              detail = "Fusão cmd game set ($pVal)",
+              timestampMs = now,
+              sessionScoped = sessionScoped,
+            ),
+          )
           results.add(TweakApplyResult(tId, outcome, "", pVal, "Fusão cmd game set"))
         }
       }
     }
 
-    for (item in keptItems) {
+      for (item in keptItems) {
       if (item.tweakId in skipIds) continue
       val mergedParams = item.params + overrides[item.tweakId].orEmpty()
       results.add(applyTweak(item.tweakId, pkg, mergedParams, sessionScoped = sessionScoped))
@@ -452,8 +476,10 @@ class TweakEngine(
   ): List<List<String>> {
     val cmds = mutableListOf<List<String>>()
     if (tweak.revert.mode == "commands") {
-      tweak.revert.commands.forEach { argv ->
-        cmds.add(validator.substituteArgv(argv, resolved))
+      if (optionalWasApplied) {
+        tweak.revert.commands.forEach { argv ->
+          cmds.add(validator.substituteArgv(argv, resolved))
+        }
       }
       return cmds
     }

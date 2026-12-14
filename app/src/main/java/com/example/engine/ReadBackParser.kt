@@ -133,13 +133,24 @@ object ReadBackParser {
     val lines = output.lines()
     var inPkg = false
     for (line in lines) {
-      if (line.contains(pkg)) inPkg = true
+      val trimmed = line.trim()
+      if (line.contains(pkg)) {
+        inPkg = true
+      } else if (
+        inPkg &&
+        trimmed.isNotEmpty() &&
+        !trimmed.startsWith("mode", ignoreCase = true) &&
+        !trimmed.startsWith("Game mode", ignoreCase = true) &&
+        Regex("^(Package|App|User\s+\d+)\b", RegexOption.IGNORE_CASE).containsMatchIn(trimmed)
+      ) {
+        break
+      }
       if (inPkg) {
         val modeMatch = Regex("mode=([a-zA-Z]+)", RegexOption.IGNORE_CASE).find(line)
         if (modeMatch != null) return modeMatch.groupValues[1].lowercase()
-        val gameModeMatch = Regex("Game mode:\\s*([a-zA-Z]+)", RegexOption.IGNORE_CASE).find(line)
+        val gameModeMatch = Regex("Game mode:\s*([a-zA-Z]+)", RegexOption.IGNORE_CASE).find(line)
         if (gameModeMatch != null) return gameModeMatch.groupValues[1].lowercase()
-        val numMatch = Regex("mode\\s*[:=]\\s*(\\d)").find(line)
+        val numMatch = Regex("mode\s*[:=]\s*(\d)").find(line)
         if (numMatch != null) {
           return when (numMatch.groupValues[1]) {
             "2" -> "performance"

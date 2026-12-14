@@ -45,12 +45,16 @@ class ShizukuManager(private val context: Context) : ShellExecutor {
       .version(BuildConfig.VERSION_CODE)
   }
 
+  private val bindingInProgress = java.util.concurrent.atomic.AtomicBoolean(false)
+  @Volatile private var cachedShellUid: Int? = null
+
   private val serviceConnection = object : ServiceConnection {
     override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
       val stub = IShizukuShellService.Stub.asInterface(service)
       remoteService = stub
-      bindingInProgress = false
+      bindingInProgress.set(false)
       val uid = runCatching { stub?.getUid() }.getOrNull()
+      cachedShellUid = uid
       _state.value = _state.value.copy(
         status = ShizukuStatus.GRANTED,
         serviceBound = stub != null,
@@ -60,93 +64,20 @@ class ShizukuManager(private val context: Context) : ShellExecutor {
 
     override fun onServiceDisconnected(name: ComponentName?) {
       remoteService = null
-      bindingInProgress = false
+      cachedShellUid = null
+      bindingInProgress.set(false)
       refreshStatus()
     }
   }
 
-  private val binderReceivedListener = Shizuku.OnBinderReceivedListener {
-    refreshStatus()
-  }
-
-  private val binderDeadListener = Shizuku.OnBinderDeadListener {
-    remoteService = null
-    bindingInProgress = false
-    refreshStatus()
-  }
-
-  private val permissionResultListener =
-    Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
-      if (requestCode == REQUEST_CODE_SHIZUKU) {
-        if (grantResult == PackageManager.PERMISSION_GRANTED) {
-          refreshStatus()
-        } else {
-          _state.value = _state.value.copy(
-            status = ShizukuStatus.PERMISSION_PENDING,
-            serviceBound = false,
-          )
-        }
-      }
-    }
-
-  fun registerListeners() {
-    runCatching {
-      Shizuku.addBinderReceivedListenerSticky(binderReceivedListener)
-      Shizuku.addBinderDeadListener(binderDeadListener)
-      Shizuku.addRequestPermissionResultListener(permissionResultListener)
-    }
-    refreshStatus()
-  }
-
-  fun unregisterListeners() {
-    runCatching {
-      Shizuku.removeBinderReceivedListener(binderReceivedListener)
-      Shizuku.removeBinderDeadListener(binderDeadListener)
-      Shizuku.removeRequestPermissionResultListener(permissionResultListener)
-      if (remoteService != null) {
-        Shizuku.unbindUserService(userServiceArgs, serviceConnection, true)
-      }
-    }
-    remoteService = null
-  }
-
-  fun refreshStatus(): ShizukuSnapshot {
-    val installed = isShizukuAppInstalled()
-    val binderAlive = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
-    val snapshot = when {
-      !binderAlive && !installed -> ShizukuSnapshot(ShizukuStatus.NOT_INSTALLED, false)
-      !binderAlive -> ShizukuSnapshot(ShizukuStatus.NOT_STARTED, false)
-      runCatching { Shizuku.isPreV11() }.getOrDefault(true) -> {
-        ShizukuSnapshot(ShizukuStatus.INCOMPATIBLE_VERSION, false)
-      }
-      runCatching { Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED }
-        .getOrDefault(false) -> {
-        ensureBound()
-        ShizukuSnapshot(
-          status = ShizukuStatus.GRANTED,
-          serviceBound = remoteService != null,
-          shellUid = runCatching { remoteService?.getUid() }.getOrNull(),
-          apiVersion = runCatching { Shizuku.getVersion() }.getOrNull(),
-        )
-      }
-      else -> ShizukuSnapshot(
-        status = ShizukuStatus.PERMISSION_PENDING,
-        serviceBound = false,
-        apiVersion = runCatching { Shizuku.getVersion() }.getOrNull(),
-      )
-    }
-    _state.value = snapshot
-    return snapshot
-  }
-
-  fun requestPermission() {
-    val current = refreshStatus()
-    if (current.status == ShizukuStatus.PERMISSION_PENDING) {
-      runCatching { Shizuku.requestPermission(REQUEST_CODE_SHIZUKU) }
-    }
-  }
-
   private fun ensureBound() {
+    if (remoteService != null || !bindingInProgress.compareAndSet(false, true)) return
+    runCatching {
+      Shizuku.bindUserService(userServiceArgs, serviceConnection)
+    }.onFailure {
+      bindingInProgress.set(false)
+    }
+  }
     if (remoteService != null || bindingInProgress) return
     bindingInProgress = true
     runCatching {

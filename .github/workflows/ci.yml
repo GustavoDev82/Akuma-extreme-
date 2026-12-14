@@ -80,6 +80,12 @@ jobs:
                       assert not bad, f"{t['id']}: comando proibido {a}"
           js = sum(os.path.getsize(f) for f in glob.glob("app/src/main/assets/ui/js/**/*.js", recursive=True))
           assert js < 150 * 1024, f"JS excede 150 KB: {js}"
+          import hashlib
+          hp = "app/src/main/assets/catalog/catalog.sha256"
+          assert os.path.exists(hp), "catalog.sha256 ausente"
+          expected_sha = open(hp, encoding="utf-8").read().strip().lower()
+          actual_sha = hashlib.sha256(open(cp, "rb").read()).hexdigest().lower()
+          assert actual_sha == expected_sha, f"SHA-256 divergente: esperado={expected_sha} atual={actual_sha}"
           print(f"Catalog OK ({len(ids)} ajustes), JS {js // 1024} KB")
           PY
           if grep -rEn "https?://" app/src/main/assets/ui --include=*.js --include=*.css --include=*.html | grep -v "w3.org"; then
