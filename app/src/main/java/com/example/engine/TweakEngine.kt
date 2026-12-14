@@ -340,20 +340,41 @@ class TweakEngine(
       findTweak(item.tweakId)?.merge?.group == "cmd_game_set"
     }
     val skipIds = mutableSetOf<String>()
+    data class MergedTarget(
+      val tweakId: String,
+      val paramValue: String,
+      val resolved: Map<String, String>,
+      val beforeValue: String,
+      val previousValue: String,
+      val sessionScoped: Boolean,
+    )
 
     if (gameSetItems.size >= 2 && shell.isAvailable()) {
       val cmdsToMerge = mutableListOf<List<String>>()
-      val mergedTargets = mutableListOf<Pair<String, String>>()
+      val mergedTargets = mutableListOf<MergedTarget>()
       for (item in gameSetItems) {
         val def = findTweak(item.tweakId) ?: continue
         if (!probeTweak(def, pkg).supported) continue
         val mergedParams = item.params + overrides[item.tweakId].orEmpty()
         val resolved = runCatching { validator.validateAndResolve(def, pkg, mergedParams) }.getOrNull() ?: continue
+        val stateValues = captureStateValues(def, resolved)
+        val beforeValue = stateValues.values.filter { it.isNotBlank() }.joinToString(", ")
+          .ifBlank { readCurrentValue(def, resolved) }
+        val previousValue = if (stateValues.isNotEmpty()) JSONObject(stateValues).toString() else beforeValue
         def.apply.forEach { ac ->
           cmdsToMerge.add(validator.substituteArgv(ac.argv, resolved))
         }
         val paramVal = def.merge?.param?.let { resolved[it] }.orEmpty()
-        mergedTargets.add(item.tweakId to paramVal)
+        mergedTargets.add(
+          MergedTarget(
+            tweakId = item.tweakId,
+            paramValue = paramVal,
+            resolved = resolved,
+            beforeValue = beforeValue,
+            previousValue = previousValue,
+            sessionScoped = sessionScoped || def.sessionOnly,
+          )
+        )
         skipIds += item.tweakId
       }
       if (cmdsToMerge.isNotEmpty()) {
@@ -366,36 +387,47 @@ class TweakEngine(
         }
         val outcome = if (allOk) TweakOutcome.APPLIED else TweakOutcome.FAILED
         val now = System.currentTimeMillis()
-        for ((tId, pVal) in mergedTargets) {
-          val def = findTweak(tId)
-          if (allOk && def != null) {
-            dao.insertSnapshot(
-              com.example.data.TweakSnapshotEntity(
-                tweakId = tId,
-                pkg = pkg,
-                savedStateJson = "{}",
-                appliedAtMs = now,
-                sessionScoped = sessionScoped,
-              ),
-            )
+        for (target in mergedTargets) {
+          if (allOk) {
+            val key = snapshotKey(target.tweakId, target.resolved["pkg"])
+            if (dao.getSnapshot(key) == null) {
+              dao.upsertSnapshot(
+                TweakSnapshotEntity(
+                  key = key,
+                  tweakId = target.tweakId,
+                  pkg = target.resolved["pkg"],
+                  previousValue = target.previousValue,
+                  paramsJson = JSONObject(target.resolved).toString(),
+                  appliedAtMs = now,
+                  sessionScoped = target.sessionScoped,
+                )
+              )
+            }
           }
-          dao.insertAudit(
-            com.example.data.AuditTrailEntity(
-              tweakId = tId,
-              pkg = pkg,
-              action = "apply",
-              outcome = outcome.name,
-              detail = "Fusão cmd game set ($pVal)",
-              timestampMs = now,
-              sessionScoped = sessionScoped,
-            ),
+          val detail = "Fusão cmd game set (${target.paramValue})"
+          recordAudit(
+            tweakId = target.tweakId,
+            pkg = target.resolved["pkg"],
+            action = "apply",
+            beforeValue = target.beforeValue,
+            afterValue = target.paramValue,
+            outcome = outcome.wireValue,
+            detail = detail,
           )
-          results.add(TweakApplyResult(tId, outcome, "", pVal, "Fusão cmd game set"))
+          results.add(
+            TweakApplyResult(
+              target.tweakId,
+              outcome,
+              target.beforeValue,
+              target.paramValue,
+              detail,
+            )
+          )
         }
       }
     }
 
-      for (item in keptItems) {
+    for (item in keptItems) {
       if (item.tweakId in skipIds) continue
       val mergedParams = item.params + overrides[item.tweakId].orEmpty()
       results.add(applyTweak(item.tweakId, pkg, mergedParams, sessionScoped = sessionScoped))
