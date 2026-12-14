@@ -18,7 +18,20 @@ object CommandDenylist {
 
   private val forbiddenTokens = listOf("|", ";", "&&", "||", "`", "$(", ">", "<", "\n", "\r")
 
-  private val blockedReadOnlyPrefixes = listOf("/sys", "/proc", "/data", "/vendor", "/system")
+  private val blockedReadOnlyPrefixes = listOf(
+    "/sys", "/proc", "/data", "/vendor", "/system",
+    "/system_ext", "/product", "/odm", "/apex",
+    "/mnt", "/storage", "/sdcard", "/cache", "/dev",
+  )
+
+  private val blockedPmSubcommands = setOf(
+    "clear", "trim-caches", "uninstall", "disable", "disable-user", "hide"
+  )
+
+  private val blockedSettingsKeys = setOf(
+    "enabled_accessibility_services",
+    "enabled_notification_listeners",
+  )
 
   data class ValidationResult(val allowed: Boolean, val reason: String? = null)
 
@@ -40,38 +53,44 @@ object CommandDenylist {
           return ValidationResult(false, "Caractere de shell proibido no argumento")
         }
       }
+      if (arg.contains("..")) {
+        return ValidationResult(false, "Path traversal proibido no argumento: $arg")
+      }
     }
 
-    // Block pm destructive subcommands
-    if (bin == "pm" && argv.size >= 2) {
-      val sub = argv[1]
-      if (sub in setOf("clear", "trim-caches", "uninstall", "disable", "disable-user", "hide")) {
+    val positionalArgs = argv.drop(1).filterNot { it.startsWith("-") }
+
+    // Block pm destructive subcommands even if preceded by flags
+    if (bin == "pm") {
+      val sub = positionalArgs.firstOrNull().orEmpty()
+      if (sub in blockedPmSubcommands) {
         return ValidationResult(false, "Subcomando pm proibido: $sub")
       }
     }
 
-    // Block setprop on ro.*, persist.*, and thermal spoofing props
-    if (bin == "setprop" && argv.size >= 2) {
-      val prop = argv[1].lowercase()
+    // Block setprop on ro.*, persist.*, and thermal spoofing props even if preceded by flags
+    if (bin == "setprop") {
+      val propRaw = positionalArgs.firstOrNull().orEmpty()
+      val prop = propRaw.lowercase()
       if (prop.startsWith("ro.") || prop.startsWith("persist.") || prop.contains("thermal")) {
-        return ValidationResult(false, "Propriedade protegida pela denylist: ${argv[1]}")
+        return ValidationResult(false, "Propriedade protegida pela denylist: $propRaw")
       }
     }
 
     // Block accessibility service hijacking and notification listener abuse
     if (
       bin == "settings" &&
-      (argv.contains("enabled_accessibility_services") || argv.contains("enabled_notification_listeners"))
+      argv.any { it.lowercase() in blockedSettingsKeys }
     ) {
       return ValidationResult(false, "Alteração de serviço protegido proibida")
     }
 
-    // Allow strictly read-only `df /data`, block any other /sys, /proc, /data path access
-    val isAllowedDfData = bin == "df" && argv.size == 2 && argv[1] == "/data"
+    // Allow strictly read-only `df /data`, block any other protected path access
+    val isAllowedDfData = bin == "df" && argv.size == 2 && argv[1].replace(Regex("/+"), "/") == "/data"
     if (!isAllowedDfData) {
-      for (i in argv.indices) {
-        val arg = argv[i]
-        if (blockedReadOnlyPrefixes.any { prefix -> arg == prefix || arg.startsWith("$prefix/") }) {
+      for (arg in argv) {
+        val normalized = arg.replace(Regex("/+"), "/")
+        if (blockedReadOnlyPrefixes.any { prefix -> normalized == prefix || normalized.startsWith("$prefix/") }) {
           return ValidationResult(false, "Acesso direto a caminho protegido proibido: $arg")
         }
       }

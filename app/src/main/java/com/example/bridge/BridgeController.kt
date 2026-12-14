@@ -26,6 +26,8 @@ import com.example.util.CrashHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -48,6 +50,7 @@ class BridgeController(
   @Volatile private var activeSessionId: Long? = null
   @Volatile private var activeSessionPkg: String? = null
   @Volatile private var activeSessionBaseline: TelemetrySnapshot? = null
+  private val sessionMutex = Mutex()
   @Volatile var currentScreen: String = "splash"
     private set
 
@@ -398,50 +401,52 @@ class BridgeController(
       }
 
       "session.start" -> {
-        val pkg = payload.optString("pkg", preferences.getCurrent().activeGamePkg)
-        val prefs = preferences.getCurrent()
-        if (pkg.isBlank()) {
-          return errorEnvelope(id, "NO_GAME", "Selecione um jogo antes de iniciar a sessão")
-        }
-        onRequestPostNotifications()
-        val baseline = telemetry.captureSnapshot(includeFpsViaShizuku = true, activePkg = pkg)
-        activeSessionBaseline = baseline
-        activeSessionPkg = pkg
-        preferences.setWatchdogSessionPkg(pkg)
-        val sessionId = dao.insertSession(
-          GameSessionEntity(
-            pkg = pkg,
-            profileId = prefs.activeProfileId,
-            startedAtMs = System.currentTimeMillis(),
-            endedAtMs = null,
-            baselineRamFreeMb = baseline.ramTotalMb - baseline.ramUsedMb,
-            baselineTempC = baseline.temperatureC.numeric,
-            baselineFps = baseline.fps.numeric,
-            endRamFreeMb = null,
-            endTempC = null,
-            endFps = null,
-            verdict = null,
+        sessionMutex.withLock {
+          val pkg = payload.optString("pkg", preferences.getCurrent().activeGamePkg)
+          val prefs = preferences.getCurrent()
+          if (pkg.isBlank()) {
+            return errorEnvelope(id, "NO_GAME", "Selecione um jogo antes de iniciar a sessão")
+          }
+          onRequestPostNotifications()
+          val baseline = telemetry.captureSnapshot(includeFpsViaShizuku = true, activePkg = pkg)
+          activeSessionBaseline = baseline
+          activeSessionPkg = pkg
+          preferences.setWatchdogSessionPkg(pkg)
+          val sessionId = dao.insertSession(
+            GameSessionEntity(
+              pkg = pkg,
+              profileId = prefs.activeProfileId,
+              startedAtMs = System.currentTimeMillis(),
+              endedAtMs = null,
+              baselineRamFreeMb = baseline.ramTotalMb - baseline.ramUsedMb,
+              baselineTempC = baseline.temperatureC.numeric,
+              baselineFps = baseline.fps.numeric,
+              endRamFreeMb = null,
+              endTempC = null,
+              endFps = null,
+              verdict = null,
+            )
           )
-        )
-        activeSessionId = sessionId
-        GameSessionService.onSessionStopRequested = {
-          scope.launch(Dispatchers.IO) { stopActiveSessionInternal() }
+          activeSessionId = sessionId
+          GameSessionService.onSessionStopRequested = {
+            scope.launch(Dispatchers.IO) { stopActiveSessionInternal() }
+          }
+          GameSessionService.start(context, pkg)
+          val applied = if (shizuku.isAvailable() && prefs.activeProfileId != "personalizado") {
+            tweakEngine.applyProfile(prefs.activeProfileId, pkg, sessionScoped = true).size
+          } else 0
+          pushEvent("session.state", JSONObject().put("active", true).put("pkg", pkg))
+          okEnvelope(
+            id,
+            JSONObject()
+              .put("sessionId", sessionId)
+              .put("pkg", pkg)
+              .put("appliedCount", applied)
+              .put("baselineRamFreeMb", baseline.ramTotalMb - baseline.ramUsedMb)
+              .put("baselineFps", baseline.fps.value),
+            source = baseline.fps.source,
+          )
         }
-        GameSessionService.start(context, pkg)
-        val applied = if (shizuku.isAvailable() && prefs.activeProfileId != "personalizado") {
-          tweakEngine.applyProfile(prefs.activeProfileId, pkg, sessionScoped = true).size
-        } else 0
-        pushEvent("session.state", JSONObject().put("active", true).put("pkg", pkg))
-        okEnvelope(
-          id,
-          JSONObject()
-            .put("sessionId", sessionId)
-            .put("pkg", pkg)
-            .put("appliedCount", applied)
-            .put("baselineRamFreeMb", baseline.ramTotalMb - baseline.ramUsedMb)
-            .put("baselineFps", baseline.fps.value),
-          source = baseline.fps.source,
-        )
       }
 
       "session.stop" -> {
@@ -588,34 +593,39 @@ class BridgeController(
     }
   }
 
-  private suspend fun stopActiveSessionInternal(): JSONObject {
-    val sid = activeSessionId
-    val pkg = activeSessionPkg
-    val base = activeSessionBaseline
-    activeSessionId = null
-    activeSessionPkg = null
-    activeSessionBaseline = null
-    GameSessionService.stop(context)
-    tweakEngine.revertAll(sessionOnly = true)
-    preferences.setWatchdogSessionPkg("")
+  private suspend fun stopActiveSessionInternal(): JSONObject = sessionMutex.withLock {
+      val sid = activeSessionId
+      val pkg = activeSessionPkg
+      val base = activeSessionBaseline
+      activeSessionId = null
+      activeSessionPkg = null
+      activeSessionBaseline = null
+      GameSessionService.stop(context)
+      tweakEngine.revertAll(sessionOnly = true)
+      preferences.setWatchdogSessionPkg("")
 
-    val end = telemetry.captureSnapshot(includeFpsViaShizuku = true, activePkg = pkg)
-    val endFreeMb = end.ramTotalMb - end.ramUsedMb
-    val verdict = if (base != null && base.fps.numeric != null && end.fps.numeric != null) {
-      val diff = end.fps.numeric - base.fps.numeric
-      if (diff >= 1.5) {
-        "FPS médio subiu de ${base.fps.numeric.toInt()} para ${end.fps.numeric.toInt()}."
+      val end = telemetry.captureSnapshot(includeFpsViaShizuku = true, activePkg = pkg)
+      val endFreeMb = end.ramTotalMb - end.ramUsedMb
+      val verdict = if (base != null && base.fps.numeric != null && end.fps.numeric != null) {
+        val diff = end.fps.numeric - base.fps.numeric
+        if (diff >= 1.5) {
+          "FPS médio subiu de ${base.fps.numeric.toInt()} para ${end.fps.numeric.toInt()}."
+        } else {
+          "Sem melhora mensurável de FPS (${base.fps.numeric.toInt()} -> ${end.fps.numeric.toInt()})."
+        }
       } else {
-        "Sem melhora mensurável de FPS (${base.fps.numeric.toInt()} -> ${end.fps.numeric.toInt()})."
+        "Sessão encerrada e ajustes de sessão revertidos; FPS antes/depois indisponível sem Shizuku ativo."
       }
-    } else {
-      "Sessão encerrada e ajustes de sessão revertidos; FPS antes/depois indisponível sem Shizuku ativo."
-    }
-    if (sid != null) {
-      dao.finishSession(sid, System.currentTimeMillis(), endFreeMb, end.temperatureC.numeric, end.fps.numeric, verdict)
-    }
-    pushEvent("session.state", JSONObject().put("active", false).put("verdict", verdict))
-    return JSONObject()
+      if (sid != null) {
+        dao.finishSession(sid, System.currentTimeMillis(), endFreeMb, end.temperatureC.numeric, end.fps.numeric, verdict)
+      }
+      pushEvent("session.state", JSONObject().put("active", false).put("verdict", verdict))
+      return JSONObject()
+        .put("verdict", verdict)
+        .put("beforeFps", base?.fps?.value ?: "Indisponível")
+        .put("afterFps", end.fps.value)
+        .put("beforeRamFreeMb", base?.let { it.ramTotalMb - it.ramUsedMb } ?: 0L)
+    return@withLock JSONObject()
       .put("verdict", verdict)
       .put("beforeFps", base?.fps?.value ?: "Indisponível")
       .put("afterFps", end.fps.value)

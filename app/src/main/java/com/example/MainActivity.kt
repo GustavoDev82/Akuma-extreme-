@@ -162,13 +162,15 @@ class MainActivity : ComponentActivity() {
           .background(Color.Black)
       ) {
         val tick = webViewReloadTick
+        var lastHandledTick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
         AndroidView(
           modifier = Modifier
             .fillMaxSize()
             .testTag("akuma_webview"),
           factory = { ctx -> createHardenedWebView(ctx) },
           update = { wv ->
-            if (tick > 0 && wv.url != UI_ENTRY_URL) {
+            if (tick > 0 && tick != lastHandledTick) {
+              lastHandledTick = tick
               wv.loadUrl(UI_ENTRY_URL)
             }
           },

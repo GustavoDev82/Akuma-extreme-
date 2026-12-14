@@ -35,7 +35,6 @@ class ShizukuManager(private val context: Context) : ShellExecutor {
   val state: StateFlow<ShizukuSnapshot> = _state.asStateFlow()
 
   @Volatile private var remoteService: IShizukuShellService? = null
-  @Volatile private var bindingInProgress = false
 
   private val userServiceArgs by lazy {
     Shizuku.UserServiceArgs(ComponentName(context.packageName, ShizukuShellService::class.java.name))
@@ -45,12 +44,16 @@ class ShizukuManager(private val context: Context) : ShellExecutor {
       .version(BuildConfig.VERSION_CODE)
   }
 
+  private val bindingInProgress = java.util.concurrent.atomic.AtomicBoolean(false)
+  @Volatile private var cachedShellUid: Int? = null
+
   private val serviceConnection = object : ServiceConnection {
     override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
       val stub = IShizukuShellService.Stub.asInterface(service)
       remoteService = stub
-      bindingInProgress = false
+      bindingInProgress.set(false)
       val uid = runCatching { stub?.getUid() }.getOrNull()
+      cachedShellUid = uid
       _state.value = _state.value.copy(
         status = ShizukuStatus.GRANTED,
         serviceBound = stub != null,
@@ -60,7 +63,8 @@ class ShizukuManager(private val context: Context) : ShellExecutor {
 
     override fun onServiceDisconnected(name: ComponentName?) {
       remoteService = null
-      bindingInProgress = false
+      cachedShellUid = null
+      bindingInProgress.set(false)
       refreshStatus()
     }
   }
@@ -71,7 +75,8 @@ class ShizukuManager(private val context: Context) : ShellExecutor {
 
   private val binderDeadListener = Shizuku.OnBinderDeadListener {
     remoteService = null
-    bindingInProgress = false
+    cachedShellUid = null
+    bindingInProgress.set(false)
     refreshStatus()
   }
 
@@ -108,6 +113,8 @@ class ShizukuManager(private val context: Context) : ShellExecutor {
       }
     }
     remoteService = null
+    cachedShellUid = null
+    bindingInProgress.set(false)
   }
 
   fun refreshStatus(): ShizukuSnapshot {
@@ -125,7 +132,7 @@ class ShizukuManager(private val context: Context) : ShellExecutor {
         ShizukuSnapshot(
           status = ShizukuStatus.GRANTED,
           serviceBound = remoteService != null,
-          shellUid = runCatching { remoteService?.getUid() }.getOrNull(),
+          shellUid = cachedShellUid,
           apiVersion = runCatching { Shizuku.getVersion() }.getOrNull(),
         )
       }
@@ -147,12 +154,11 @@ class ShizukuManager(private val context: Context) : ShellExecutor {
   }
 
   private fun ensureBound() {
-    if (remoteService != null || bindingInProgress) return
-    bindingInProgress = true
+    if (remoteService != null || !bindingInProgress.compareAndSet(false, true)) return
     runCatching {
       Shizuku.bindUserService(userServiceArgs, serviceConnection)
     }.onFailure {
-      bindingInProgress = false
+      bindingInProgress.set(false)
     }
   }
 

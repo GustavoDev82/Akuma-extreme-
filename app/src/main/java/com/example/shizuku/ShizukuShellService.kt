@@ -79,11 +79,14 @@ class ShizukuShellService : IShizukuShellService.Stub() {
     val buf = ByteArray(4096)
     var total = 0
     try {
-      while (total < MAX_OUTPUT_BYTES) {
-        val read = input.read(buf, 0, minOf(buf.size, MAX_OUTPUT_BYTES - total))
+      while (true) {
+        val read = input.read(buf)
         if (read <= 0) break
-        output.write(buf, 0, read)
-        total += read
+        if (total < MAX_OUTPUT_BYTES) {
+          val toWrite = minOf(read, MAX_OUTPUT_BYTES - total)
+          output.write(buf, 0, toWrite)
+          total += toWrite
+        }
       }
     } catch (_: Exception) {
       // Stream closed when process exits or times out

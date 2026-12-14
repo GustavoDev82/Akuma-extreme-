@@ -39,6 +39,9 @@ class ShaderWarmupCoordinator(
   private var startedAtMs: Long = 0L
 
   suspend fun startWarmup(pkg: String): ShaderState {
+    if (_state.value.running) {
+      return _state.value
+    }
     if (pkg.isBlank()) {
       val err = ShaderState(pkg = pkg, step = 0, statusText = "Selecione um jogo antes de iniciar o aquecimento.")
       _state.value = err
@@ -166,7 +169,7 @@ class ShaderWarmupCoordinator(
       cacheAfterKb = cacheAfterKb,
       p95AfterMs = p95After,
       jankAfter = jankAfter,
-      source = if (afterStats != null) "Estimado" else "Indisponível",
+      source = if (afterStats != null) "Medido" else "Indisponível",
       running = false,
     )
     _state.value = done

@@ -389,6 +389,23 @@
           "mode",
           "{mode}",
           "{pkg}"
+        ],
+        [
+          "cmd",
+          "game",
+          "set",
+          "--mode",
+          "{mode}",
+          "--user",
+          "current",
+          "{pkg}"
+        ],
+        [
+          "settings",
+          "put",
+          "global",
+          "game_mode",
+          "{mode}"
         ]
       ],
       "read": {
@@ -411,6 +428,12 @@
             "game",
             "reset",
             "{pkg}"
+          ],
+          [
+            "settings",
+            "delete",
+            "global",
+            "game_mode"
           ]
         ]
       },
@@ -476,12 +499,26 @@
         [
           "cmd",
           "game",
-          "set",
-          "--mode",
-          "performance",
-          "--downscale",
+          "downscale",
           "{scale}",
           "{pkg}"
+        ],
+        [
+          "cmd",
+          "game",
+          "set",
+          "--downscale",
+          "{scale}",
+          "--user",
+          "current",
+          "{pkg}"
+        ],
+        [
+          "settings",
+          "put",
+          "global",
+          "game_downscale",
+          "{scale}"
         ]
       ],
       "read": {
@@ -504,8 +541,15 @@
           [
             "cmd",
             "game",
-            "reset",
+            "downscale",
+            "disable",
             "{pkg}"
+          ],
+          [
+            "settings",
+            "delete",
+            "global",
+            "game_downscale"
           ]
         ]
       },
@@ -561,8 +605,34 @@
           "settings",
           "put",
           "global",
+          "updatable_driver_all_apps",
+          "1"
+        ],
+        [
+          "settings",
+          "put",
+          "global",
+          "game_driver_all_apps",
+          "1"
+        ],
+        [
+          "settings",
+          "put",
+          "global",
           "updatable_driver_production_opt_in_apps",
           "{pkg}"
+        ],
+        [
+          "settings",
+          "put",
+          "global",
+          "enable_gpu_debug_layers",
+          "0"
+        ],
+        [
+          "cmd",
+          "gpu",
+          "dump"
         ]
       ],
       "valueMode": "append_csv",
@@ -638,6 +708,15 @@
           "wm",
           "size",
           "{w}x{h}"
+        ],
+        [
+          "wm",
+          "density"
+        ],
+        [
+          "cmd",
+          "display",
+          "get-displays"
         ]
       ],
       "read": {
@@ -658,6 +737,11 @@
           [
             "wm",
             "size",
+            "reset"
+          ],
+          [
+            "wm",
+            "density",
             "reset"
           ]
         ]
@@ -699,6 +783,26 @@
           "global",
           "disable_window_blurs",
           "1"
+        ],
+        [
+          "settings",
+          "put",
+          "secure",
+          "disable_window_blurs",
+          "1"
+        ],
+        [
+          "settings",
+          "put",
+          "system",
+          "disable_window_blurs",
+          "1"
+        ],
+        [
+          "cmd",
+          "window",
+          "tracing",
+          "status"
         ]
       ],
       "read": {
@@ -758,6 +862,19 @@
           "power",
           "set-fixed-performance-mode-enabled",
           "true"
+        ],
+        [
+          "cmd",
+          "power",
+          "set-adaptive-power-saver-enabled",
+          "false"
+        ],
+        [
+          "settings",
+          "put",
+          "global",
+          "low_power",
+          "0"
         ]
       ],
       "read": {
@@ -780,6 +897,12 @@
             "power",
             "set-fixed-performance-mode-enabled",
             "false"
+          ],
+          [
+            "settings",
+            "delete",
+            "global",
+            "low_power"
           ]
         ]
       },
@@ -833,7 +956,21 @@
           "compile",
           "-m",
           "{filter}",
+          "{pkg}"
+        ],
+        [
+          "cmd",
+          "package",
+          "compile",
+          "-m",
+          "{filter}",
           "-f",
+          "{pkg}"
+        ],
+        [
+          "cmd",
+          "package",
+          "reconcile-secondary-dex-files",
           "{pkg}"
         ]
       ],
@@ -910,6 +1047,13 @@
           "2147483647"
         ],
         [
+          "device_config",
+          "put",
+          "activity_manager",
+          "max_cached_processes",
+          "64"
+        ],
+        [
           "settings",
           "put",
           "global",
@@ -978,6 +1122,20 @@
       "apply": [
         [
           "am",
+          "set-inactive",
+          "{pkg}",
+          "false"
+        ],
+        [
+          "cmd",
+          "appstandby",
+          "set-standby-bucket",
+          "{pkg}",
+          "active"
+        ],
+        [
+          "cmd",
+          "usage",
           "set-standby-bucket",
           "{pkg}",
           "active"
@@ -1039,15 +1197,25 @@
           "low_power",
           "0"
         ],
-        {
-          "argv": [
-            "cmd",
-            "power",
-            "set-adaptive-power-saver-enabled",
-            "false"
-          ],
-          "optional": true
-        }
+        [
+          "settings",
+          "put",
+          "global",
+          "low_power_sticky",
+          "0"
+        ],
+        [
+          "cmd",
+          "power",
+          "set-mode",
+          "0"
+        ],
+        [
+          "cmd",
+          "power",
+          "set-adaptive-power-saver-enabled",
+          "true"
+        ]
       ],
       "read": {
         "argv": [
@@ -1102,17 +1270,6 @@
       "confidence": "alta",
       "validated": false,
       "experimental": false,
-      "params": {
-        "ms": {
-          "type": "enum",
-          "values": [
-            "250",
-            "300",
-            "400"
-          ],
-          "default": "300"
-        }
-      },
       "state": [
         {
           "kind": "settings",
@@ -1126,7 +1283,21 @@
           "put",
           "secure",
           "long_press_timeout",
-          "{ms}"
+          "100"
+        ],
+        [
+          "settings",
+          "put",
+          "system",
+          "long_press_timeout",
+          "100"
+        ],
+        [
+          "settings",
+          "put",
+          "global",
+          "long_press_timeout",
+          "100"
         ]
       ],
       "read": {
@@ -1138,7 +1309,7 @@
         ],
         "expect": {
           "op": "equals",
-          "value": "{ms}"
+          "value": "100"
         }
       },
       "revert": {
@@ -1167,17 +1338,6 @@
       "confidence": "média",
       "validated": false,
       "experimental": false,
-      "params": {
-        "ms": {
-          "type": "enum",
-          "values": [
-            "200",
-            "250",
-            "300"
-          ],
-          "default": "250"
-        }
-      },
       "state": [
         {
           "kind": "settings",
@@ -1191,7 +1351,21 @@
           "put",
           "secure",
           "multi_press_timeout",
-          "{ms}"
+          "0"
+        ],
+        [
+          "settings",
+          "put",
+          "system",
+          "multi_press_timeout",
+          "0"
+        ],
+        [
+          "settings",
+          "put",
+          "global",
+          "multi_press_timeout",
+          "0"
         ]
       ],
       "read": {
@@ -1203,7 +1377,7 @@
         ],
         "expect": {
           "op": "equals",
-          "value": "{ms}"
+          "value": "0"
         }
       },
       "revert": {
@@ -1236,17 +1410,6 @@
       "confidence": "alta",
       "validated": false,
       "experimental": false,
-      "params": {
-        "s": {
-          "type": "enum",
-          "values": [
-            "0",
-            "0.5",
-            "1"
-          ],
-          "default": "0.5"
-        }
-      },
       "state": [
         {
           "kind": "settings",
@@ -1260,7 +1423,21 @@
           "put",
           "global",
           "window_animation_scale",
-          "{s}"
+          "0"
+        ],
+        [
+          "settings",
+          "put",
+          "system",
+          "window_animation_scale",
+          "0"
+        ],
+        [
+          "settings",
+          "put",
+          "secure",
+          "window_animation_scale",
+          "0"
         ]
       ],
       "read": {
@@ -1272,7 +1449,7 @@
         ],
         "expect": {
           "op": "numeric_equals",
-          "value": "{s}"
+          "value": "0"
         }
       },
       "revert": {
@@ -1301,17 +1478,6 @@
       "confidence": "alta",
       "validated": false,
       "experimental": false,
-      "params": {
-        "s": {
-          "type": "enum",
-          "values": [
-            "0",
-            "0.5",
-            "1"
-          ],
-          "default": "0.5"
-        }
-      },
       "state": [
         {
           "kind": "settings",
@@ -1325,7 +1491,21 @@
           "put",
           "global",
           "transition_animation_scale",
-          "{s}"
+          "0"
+        ],
+        [
+          "settings",
+          "put",
+          "system",
+          "transition_animation_scale",
+          "0"
+        ],
+        [
+          "settings",
+          "put",
+          "secure",
+          "transition_animation_scale",
+          "0"
         ]
       ],
       "read": {
@@ -1337,7 +1517,7 @@
         ],
         "expect": {
           "op": "numeric_equals",
-          "value": "{s}"
+          "value": "0"
         }
       },
       "revert": {
@@ -1366,17 +1546,6 @@
       "confidence": "alta",
       "validated": false,
       "experimental": false,
-      "params": {
-        "s": {
-          "type": "enum",
-          "values": [
-            "0",
-            "0.5",
-            "1"
-          ],
-          "default": "0.5"
-        }
-      },
       "state": [
         {
           "kind": "settings",
@@ -1390,7 +1559,21 @@
           "put",
           "global",
           "animator_duration_scale",
-          "{s}"
+          "0"
+        ],
+        [
+          "settings",
+          "put",
+          "system",
+          "animator_duration_scale",
+          "0"
+        ],
+        [
+          "settings",
+          "put",
+          "secure",
+          "animator_duration_scale",
+          "0"
         ]
       ],
       "read": {
@@ -1402,7 +1585,7 @@
         ],
         "expect": {
           "op": "numeric_equals",
-          "value": "{s}"
+          "value": "0"
         }
       },
       "revert": {
@@ -1445,6 +1628,17 @@
           "system",
           "show_touches",
           "1"
+        ],
+        [
+          "settings",
+          "put",
+          "global",
+          "show_touches",
+          "1"
+        ],
+        [
+          "wm",
+          "get-initial-size"
         ]
       ],
       "read": {
@@ -1497,6 +1691,13 @@
           "settings",
           "put",
           "system",
+          "pointer_location",
+          "1"
+        ],
+        [
+          "settings",
+          "put",
+          "global",
           "pointer_location",
           "1"
         ]
@@ -1561,6 +1762,17 @@
           "setprop",
           "debug.hwui.renderer",
           "{r}"
+        ],
+        [
+          "settings",
+          "put",
+          "global",
+          "debug.hwui.renderer",
+          "{r}"
+        ],
+        [
+          "getprop",
+          "debug.hwui.renderer"
         ]
       ],
       "read": {
@@ -1642,6 +1854,13 @@
           "global",
           "angle_gl_driver_selection_values",
           "{angle_mode}"
+        ],
+        [
+          "settings",
+          "put",
+          "global",
+          "show_angle_in_use_dialog_box",
+          "0"
         ]
       ],
       "read": {
@@ -1714,6 +1933,18 @@
           "global",
           "angle_gl_driver_all_angle",
           "1"
+        ],
+        [
+          "settings",
+          "put",
+          "global",
+          "angle_debug_package",
+          ""
+        ],
+        [
+          "cmd",
+          "gpu",
+          "dump"
         ]
       ],
       "read": {
@@ -1766,6 +1997,20 @@
           "setprop",
           "debug.hwui.render_dirty_regions",
           "false"
+        ],
+        [
+          "setprop",
+          "debug.hwui.show_dirty_regions",
+          "false"
+        ],
+        [
+          "setprop",
+          "debug.hwui.overdraw",
+          "false"
+        ],
+        [
+          "getprop",
+          "debug.hwui.render_dirty_regions"
         ]
       ],
       "read": {
@@ -1824,12 +2069,21 @@
           "{pkg}"
         ],
         [
+          "am",
+          "kill",
+          "{pkg}"
+        ],
+        [
           "monkey",
           "-p",
           "{pkg}",
           "-c",
           "android.intent.category.LAUNCHER",
           "1"
+        ],
+        [
+          "pidof",
+          "{pkg}"
         ]
       ],
       "read": {
@@ -1885,6 +2139,20 @@
           "settings",
           "put",
           "system",
+          "peak_refresh_rate",
+          "{hz}.0"
+        ],
+        [
+          "settings",
+          "put",
+          "global",
+          "peak_refresh_rate",
+          "{hz}.0"
+        ],
+        [
+          "settings",
+          "put",
+          "secure",
           "peak_refresh_rate",
           "{hz}.0"
         ]
@@ -1955,6 +2223,19 @@
           "secure",
           "refresh_rate_mode",
           "{mode}"
+        ],
+        [
+          "settings",
+          "put",
+          "system",
+          "refresh_rate_mode",
+          "{mode}"
+        ],
+        [
+          "settings",
+          "get",
+          "secure",
+          "refresh_rate_mode"
         ]
       ],
       "read": {
@@ -2021,6 +2302,19 @@
           "system",
           "user_refresh_rate",
           "{hz}"
+        ],
+        [
+          "settings",
+          "put",
+          "secure",
+          "user_refresh_rate",
+          "{hz}"
+        ],
+        [
+          "settings",
+          "get",
+          "system",
+          "user_refresh_rate"
         ]
       ],
       "read": {
@@ -2084,6 +2378,11 @@
           "{w}",
           "{h}",
           "{hz}"
+        ],
+        [
+          "cmd",
+          "display",
+          "get-user-preferred-display-mode"
         ]
       ],
       "read": {
@@ -2144,6 +2443,15 @@
           "setprop",
           "debug.egl.swapinterval",
           "0"
+        ],
+        [
+          "setprop",
+          "debug.sf.swapinterval",
+          "0"
+        ],
+        [
+          "getprop",
+          "debug.egl.swapinterval"
         ]
       ],
       "read": {
@@ -2215,6 +2523,20 @@
           "system",
           "peak_refresh_rate",
           "{hz}.0"
+        ],
+        [
+          "settings",
+          "put",
+          "global",
+          "min_refresh_rate",
+          "{hz}.0"
+        ],
+        [
+          "settings",
+          "put",
+          "global",
+          "peak_refresh_rate",
+          "{hz}.0"
         ]
       ],
       "read": {
@@ -2272,13 +2594,23 @@
       },
       "apply": [
         [
+          "device_config",
+          "put",
+          "game_overlay",
+          "{pkg}",
+          "mode=2,fps={fps}:mode=3,fps={fps}"
+        ],
+        [
+          "device_config",
+          "get",
+          "game_overlay",
+          "{pkg}"
+        ],
+        [
           "cmd",
           "game",
-          "set",
-          "--mode",
+          "mode",
           "performance",
-          "--fps",
-          "{fps}",
           "{pkg}"
         ]
       ],
@@ -2299,6 +2631,12 @@
       "revert": {
         "mode": "commands",
         "commands": [
+          [
+            "device_config",
+            "delete",
+            "game_overlay",
+            "{pkg}"
+          ],
           [
             "cmd",
             "game",
@@ -2355,8 +2693,15 @@
         [
           "cmd",
           "notification",
-          "set_dnd",
+          "set-zen-mode",
           "priority"
+        ],
+        [
+          "settings",
+          "put",
+          "global",
+          "zen_mode",
+          "1"
         ]
       ],
       "read": {
@@ -2425,8 +2770,13 @@
         [
           "cmd",
           "wifi",
-          "force-low-latency-mode",
+          "set-low-latency-mode",
           "enabled"
+        ],
+        [
+          "cmd",
+          "wifi",
+          "status"
         ]
       ],
       "read": {
@@ -2447,7 +2797,7 @@
           [
             "cmd",
             "wifi",
-            "force-low-latency-mode",
+            "set-low-latency-mode",
             "disabled"
           ]
         ]
@@ -2493,6 +2843,20 @@
           "global",
           "adaptive_battery_management_enabled",
           "0"
+        ],
+        [
+          "settings",
+          "put",
+          "global",
+          "app_auto_restriction_enabled",
+          "false"
+        ],
+        [
+          "device_config",
+          "put",
+          "attention_manager_service",
+          "service_enabled",
+          "false"
         ]
       ],
       "read": {
@@ -2663,17 +3027,19 @@
       },
       "apply": [
         [
-          "am",
-          "force-stop",
+          "cmd",
+          "activity",
+          "start-activity",
+          "-W",
           "{pkg}"
         ],
         [
-          "monkey",
-          "-p",
-          "{pkg}",
-          "-c",
-          "android.intent.category.LAUNCHER",
-          "1"
+          "cmd",
+          "package",
+          "compile",
+          "-m",
+          "speed-profile",
+          "{pkg}"
         ]
       ],
       "read": {

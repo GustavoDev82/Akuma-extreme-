@@ -101,13 +101,22 @@ class AkumaApplication : Application() {
       dao = database.dao(),
     )
 
-    // Session watchdog: if a previous session crashed before reverting, schedule cleanup when Shizuku binds
-    appScope.launch(Dispatchers.IO) {
+    // Session watchdog: if a previous session crashed before reverting, revert once Shizuku service binds
+    appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
       val pendingWatchdog = preferences.getCurrent().activeSessionWatchdogPkg
       if (pendingWatchdog.isNotBlank()) {
-        logger.warn("Watchdog", "Sessão anterior não encerrada para $pendingWatchdog; revertendo ajustes de sessão.")
-        tweakEngine.revertAll(sessionOnly = true)
-        preferences.setWatchdogSessionPkg("")
+        logger.warn(
+          "Watchdog",
+          "Sessão anterior não encerrada para $pendingWatchdog; aguardando Shizuku ativo para reverter.",
+        )
+        shizukuManager.state.collect { snap ->
+          if (snap.status == com.example.shizuku.ShizukuStatus.GRANTED && snap.serviceBound) {
+            tweakEngine.revertAll(sessionOnly = true)
+            preferences.setWatchdogSessionPkg("")
+            logger.info("Watchdog", "Ajustes de sessão revertidos com sucesso.")
+            throw kotlinx.coroutines.CancellationException("Watchdog concluído")
+          }
+        }
       }
     }
   }

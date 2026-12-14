@@ -97,9 +97,9 @@ class TweakEngineRobolectricTest {
     }
 
     val engine = buildEngine(shell)
-    val applyRes = engine.applyTweak("touch.anim.window", null, mapOf("s" to "0.5"))
+    val applyRes = engine.applyTweak("touch.anim.window", null)
     assertEquals(TweakOutcome.APPLIED, applyRes.outcome)
-    assertEquals("0.5", animScale)
+    assertEquals("0", animScale)
 
     val audit = db.dao().getRecentAudit(10)
     assertTrue(audit.any { it.tweakId == "touch.anim.window" && it.outcome == "applied" })
